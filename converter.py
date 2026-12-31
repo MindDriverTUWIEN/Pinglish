@@ -468,6 +468,56 @@ def patch_count() -> dict[str, int]:
         "user_corrections": len(_USER_CORRECTIONS),
     }
 
+# Text in double quotes stays in English: man az "Agents" estefade mikonam.
+# Straight and curly quotes both work. A quote right after a digit is not an
+# opening quote (5" is inches). While the closing quote is still missing, an
+# opening quote at the start of a word keeps the rest of its line in English,
+# so a word does not turn Persian while it is being typed.
+_QUOTED = re.compile(
+    r"""(?<!\d)"[^"\n]*[^"\s][^"\n]*"
+      | (?<!\d)[“”„][^“”\n]*[^“”\s][^“”\n]*[“”]
+      | (?<![^\s(\[{])["“”„][^"“”\s][^"“”\n]*$""",
+    re.VERBOSE | re.MULTILINE,
+)
+
+
+def split_quoted(text: str) -> List[Tuple[str, bool]]:
+    """Split text into (part, quoted). Quoted parts include their quotes."""
+    parts: List[Tuple[str, bool]] = []
+    pos = 0
+    for m in _QUOTED.finditer(text):
+        if m.start() > pos:
+            parts.append((text[pos:m.start()], False))
+        parts.append((m.group(0), True))
+        pos = m.end()
+    if pos < len(text):
+        parts.append((text[pos:], False))
+    return parts
+
+
+def tokenize(phrase: str) -> List[Tuple[str, str, bool]]:
+    """Split into (token, text up to the next token, as typed).
+
+    A token is one Finglish word, or text that is not converted: a whole quoted
+    part with its quotes, or what comes before the first word (5 ta ketab).
+    """
+    tokens: List[Tuple[str, str, bool]] = []
+    for part, quoted in split_quoted(phrase):
+        if quoted:
+            tokens.append((part, "", True))
+            continue
+        first = re.search(r"[A-Za-z']", part)
+        gap = part[:first.start()] if first else part
+        if gap and tokens:  # the space or mark after a closing quote
+            token, after, was_quoted = tokens[-1]
+            tokens[-1] = (token, after + gap, was_quoted)
+        elif gap.strip():
+            lead = gap.strip()
+            tokens.append((lead, gap[len(gap.rstrip()):], True))
+        tokens.extend((m.group(1), m.group(2), False) for m in _word_re.finditer(part))
+    return tokens
+
+
 def _apply_phrase_patches(text: str) -> str:
     """Replace known multi-word Finglish phrases (case-insensitive, whole words only)."""
     if not _PHRASE_KEYS_SORTED:
@@ -531,6 +581,14 @@ def convert(phrase: str, max_word_size: int = 15, cutoff: int = 3) -> str:
     """Convert a full Finglish phrase. Phrase then word patches take priority over the engine."""
     if not phrase or not phrase.strip():
         return ""
+    parts = split_quoted(phrase)
+    if any(quoted for _part, quoted in parts):
+        return "".join(
+            part if quoted
+            else convert(part, max_word_size, cutoff) if re.search(r"[A-Za-z]", part)
+            else persian_punctuation(part)
+            for part, quoted in parts
+        )
     # 1) multi-word community / builtin phrases
     after_phrases = _apply_phrase_patches(phrase)
     # 2) word-level patches + engine for remaining Latin tokens

@@ -86,6 +86,9 @@ Python oder andere Software wird nicht benötigt. Einzelheiten unter
   dann gespeichert.
 - **Persische Satzzeichen.** Aus `?` `,` `;` werden im persischen Text `؟` `،` `؛`;
   Zahlen wie `1,000` behalten ihr Komma.
+- **Englisch in Anführungszeichen bleibt Englisch.** Ein Begriff in doppelten
+  Anführungszeichen bleibt wie getippt: Aus `man az "Agents" estefade mikonam`
+  wird `من از "Agents" استفاده می‌کنم`.
 - **Sprache zu Text (fa-IR).** Mikrofon drücken und Persisch sprechen. Die
   Wörter erscheinen schon während des Sprechens, und jede Phrase wird durch das
   endgültige Ergebnis der Spracherkennung ersetzt.
@@ -349,12 +352,12 @@ und [Inno Setup](https://jrsoftware.org/isinfo.php) 6 oder 7.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pyinstaller
-.\installer\build.ps1 -Version 1.05
+.\installer\build.ps1 -Version 1.06
 ```
 
 Das erzeugt `dist\Pinglish\Pinglish.exe` (PyInstaller, mit dem Fensterprogramm
 von Flet, sodass beim Start nichts heruntergeladen wird) und das
-Installationsprogramm `dist\Pinglish-Setup-1.05.exe`. Das Installationsprogramm
+Installationsprogramm `dist\Pinglish-Setup-1.06.exe`. Das Installationsprogramm
 zusammen mit seiner SHA-256-Prüfsumme, die das Skript ausgibt, in ein
 GitHub-Release hochladen.
 

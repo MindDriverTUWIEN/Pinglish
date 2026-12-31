@@ -2,9 +2,9 @@
 # It signs a COPY of the package with a throwaway certificate (the Store signs
 # the real one), installs it, starts Pinglish, checks that it runs as a packaged
 # app, then removes the package and the certificate again.
-#   .\installer\test_msix.ps1 -Version 1.05
+#   .\installer\test_msix.ps1 -Version 1.06
 # Needs administrator rights (to trust the throwaway certificate).
-param([string]$Version = "1.05")
+param([string]$Version = "1.06")
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot

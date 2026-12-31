@@ -81,6 +81,9 @@ for details.
   spellings and pick the right one. Your choice is remembered from then on.
 - **Persian punctuation.** `?` `,` `;` become `؟` `،` `؛` in the Persian text,
   while numbers such as `1,000` keep their comma.
+- **English in quotes stays English.** Put a term in double quotes and it is
+  left as typed: `man az "Agents" estefade mikonam` becomes
+  `من از "Agents" استفاده می‌کنم`.
 - **Speech to text (fa-IR).** Press the mic and speak Persian. Words appear
   while you talk, and each phrase is replaced by the recognizer's final result.
   - Your speech is also written into Pinglish Input as Pinglish
@@ -319,12 +322,12 @@ Needs the source setup above, [PyInstaller](https://pyinstaller.org/) and
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pyinstaller
-.\installer\build.ps1 -Version 1.05
+.\installer\build.ps1 -Version 1.06
 ```
 
 This creates `dist\Pinglish\Pinglish.exe` (PyInstaller, with Flet's window
 program bundled, so nothing is downloaded at start-up) and the installer
-`dist\Pinglish-Setup-1.05.exe`. Upload the installer to a GitHub release
+`dist\Pinglish-Setup-1.06.exe`. Upload the installer to a GitHub release
 together with its SHA-256 checksum, which the script prints.
 
 ## Troubleshooting
