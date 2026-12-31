@@ -9,7 +9,7 @@ from pathlib import Path
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 ROOT = Path(SPECPATH).parent
-APP_VERSION = os.environ.get("PINGLISH_VERSION", "1.06")
+APP_VERSION = os.environ.get("PINGLISH_VERSION", "1.07")
 
 import flet_desktop  # noqa: E402  (provides the cached Flet client)
 
@@ -25,6 +25,8 @@ datas = [
     (str(ROOT / "data" / "community_dict.txt"), "data"),
     (str(ROOT / "data" / "community_dict_meta.json"), "data"),
     (str(flet_client), "flet_client/flet"),
+    (str(ROOT / "models"), "models"),  # from scripts/get_models.py
+    (str(ROOT / "THIRD_PARTY_NOTICES.md"), "."),
 ]
 datas += collect_data_files("finglish")
 datas += collect_data_files("flet")

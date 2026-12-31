@@ -4,10 +4,11 @@ Pinglish has no accounts, no analytics, no telemetry and no ads.
 
 STAYS ON YOUR PC
 - Everything you type and its conversion to Persian (done entirely on your PC).
+- Offline translation between English and Persian (the default).
 - Your spelling corrections, settings and the start-up log, in
   %LOCALAPPDATA%\Pinglish.
 
-SENT ONLY WHEN YOU USE THE MICROPHONE
+SENT WHEN YOU USE THE MICROPHONE
 When you press the mic button, Pinglish sends your recorded speech over HTTPS
 to Google for speech recognition, phrase by phrase, until you stop it.
 Nothing is recorded or sent while the mic is off.
@@ -17,7 +18,12 @@ Google processes this audio under the Google Privacy Policy:
 https://policies.google.com/privacy
 Pinglish itself does not store your audio.
 
-TURNING IT OFF
+ONLINE TRANSLATION, ONLY IF YOU CHOOSE IT
+If you choose Google Translate or Microsoft Translator for the English box and
+enter your own key, the text in that box is sent to that service. The "Open in
+Google Translate" button opens your browser with the text.
+
+TURNING SPEECH RECOGNITION OFF
 On the next page you can untick "Enable speech recognition". The mic button
 then does nothing and no audio is ever sent. Run this installer again to
 change the choice.

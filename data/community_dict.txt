@@ -425,6 +425,7 @@ biad	بیاد
 biaid	بیایید
 biam	بیام
 biar	بیار
+biaram	بیارم
 biarid	بیارید
 biay	بیای
 biayim	بیایم
@@ -460,6 +461,7 @@ booa	بوا
 bood	بود
 boodam	بودم
 boodan	بودن
+boode	بوده
 boodi	بودی
 boodim	بودیم
 boosid	بوسید
@@ -490,6 +492,7 @@ bud	بود
 budam	بودم
 budan	بودن
 budand	بودند
+bude	بوده
 budi	بودی
 budim	بودیم
 burder	برگر
@@ -623,6 +626,7 @@ dad	داد
 dadam	دادم
 dadan	دادن
 dadand	دادند
+dade	داده
 dadi	دادی
 dadim	دادیم
 daesh	داعش
@@ -1452,6 +1456,7 @@ khord	خورد
 khordad	خرداد
 khordam	خوردم
 khordan	خوردن
+khorde	خورده
 khordi	خوردی
 khordim	خوردیم
 khoresh	خورش
@@ -1666,6 +1671,12 @@ meymoon	میمون
 meymun	میمون
 miad	میاد
 miam	میام
+miaram	میارم
+miaran	میارن
+miare	میاره
+miari	میاری
+miarim	میاریم
+miarin	میارین
 miay	میای
 miayim	میایم
 miayn	میاین
@@ -1908,6 +1919,7 @@ nah	نه
 nahar	ناهار
 najar	نجار
 najjar	نجار
+nakarde	نکرده
 nakhab	نخواب
 nakheyr	نخیر
 nakhor	نخور
@@ -2029,6 +2041,7 @@ ok	اوکی
 okay	اوکی
 oloom	علوم
 olum	علوم
+omade	اومده
 omid	امید
 omidvar	امیدوار
 omidvaram	امیدوارم
@@ -2039,6 +2052,7 @@ oo	او
 oomad	اومد
 oomadam	اومدم
 oomadan	اومدن
+oomade	اومده
 oomadi	اومدی
 oon	اون
 oonha	اونا
@@ -2203,6 +2217,7 @@ raft	رفت
 raftam	رفتم
 raftan	رفتن
 raftand	رفتند
+rafte	رفته
 rafti	رفتی
 raftid	رفتید
 raftim	رفتیم
@@ -2422,6 +2437,7 @@ shod	شد
 shodam	شدم
 shodan	شدن
 shodand	شدند
+shode	شده
 shodi	شدی
 shodim	شدیم
 shoghl	شغل
@@ -2610,6 +2626,7 @@ u	او
 ukrain	اوکراین
 umad	اومد
 umadam	اومدم
+umade	اومده
 unfollow	آنفالو
 unix	یونیکس
 up	آپ

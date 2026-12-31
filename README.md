@@ -84,6 +84,13 @@ for details.
 - **English in quotes stays English.** Put a term in double quotes and it is
   left as typed: `man az "Agents" estefade mikonam` becomes
   `من از "Agents" استفاده می‌کنم`.
+- **English to Persian.** Type English in the right-hand box and Persian
+  appears. It runs offline on your PC with the [Firefox Translations](https://github.com/mozilla/translations)
+  models. Google Translate or Microsoft Translator can be chosen instead, with
+  your own key.
+- **What does it mean?** The English meaning of Pinglish or spoken text appears
+  under Persian Output: `kheili delam barat tang shode` → *I miss you so much*.
+- **Open in Google Translate.** One click opens the website with your text.
 - **Speech to text (fa-IR).** Press the mic and speak Persian. Words appear
   while you talk, and each phrase is replaced by the recognizer's final result.
   - Your speech is also written into Pinglish Input as Pinglish
@@ -140,6 +147,7 @@ cd Pinglish
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+python scripts/get_models.py   # offline translation models, about 35 MB
 ```
 
 Dependencies are pinned. The UI is written for the Flet 0.85 API, and Flet 1.x
@@ -158,10 +166,17 @@ Start the app with one of:
 
 The window has three sections, top to bottom:
 
-1. **Pinglish Input**: type or paste Latin-script Persian.
+1. **Pinglish Input** and, to its right, **English Input**. The box you typed in
+   last decides what Persian Output shows; the other one turns pale.
 2. **Suggested Alternatives**: empty until you click a word in Persian Output.
    Pick the correct spelling from the dropdown.
-3. **Persian Output**: the converted text, with the mic button in its header.
+3. **Persian Output**: the converted or translated text, with the mic button in
+   its header and the English meaning below.
+
+To use an online service for the English box, click the sliders icon in its
+header, choose Google or Microsoft and enter your own key. Offline translation is
+the default, and it steps in when the service cannot be reached. Machine
+translation makes mistakes, especially with idioms, so check important texts.
 
 The **Live convert** switch is on whenever the app starts. Turn it off to
 convert only when you press **Convert**.
@@ -261,6 +276,7 @@ dictionary).
 | `data/settings.json` | Hotkey, auto-copy and window size |
 | `data/speech_key.txt` | Optional: overrides the built-in free-endpoint key |
 | `data/google_cloud_key.txt` | Optional: your own Google Cloud key |
+| `data/translate_online.json` | Optional: online translation service and its key |
 | `data/finglish_launch.log` | Start-up and microphone log for troubleshooting |
 
 ## How it works
@@ -285,6 +301,8 @@ Pinglish/
 ├── main.py                    # Flet UI, tray icon, hotkeys, mic wiring
 ├── converter.py               # Pinglish ⇄ Persian conversion and punctuation
 ├── paths.py                   # Where resources and user files live
+├── translator.py              # Offline English ⇄ Persian translation (NumPy)
+├── translate_online.py        # Optional Google / Microsoft translation
 ├── speech_fa.py               # Microphone capture and Persian speech recognition
 ├── community_patches.py       # Hand-curated spellings merged at runtime
 ├── data/
@@ -293,7 +311,8 @@ Pinglish/
 ├── assets/                    # Icons and the Vazirmatn font
 ├── docs/screenshots/          # Images used in the README
 ├── scripts/
-│   └── build_community_dict.py
+│   ├── build_community_dict.py
+│   └── get_models.py          # Downloads the translation models
 ├── launch-hidden.vbs          # Console-free launcher
 ├── create-desktop-shortcut.ps1
 ├── run.bat / run.ps1          # Launchers with a console, for debugging
@@ -322,12 +341,12 @@ Needs the source setup above, [PyInstaller](https://pyinstaller.org/) and
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pyinstaller
-.\installer\build.ps1 -Version 1.06
+.\installer\build.ps1 -Version 1.07
 ```
 
 This creates `dist\Pinglish\Pinglish.exe` (PyInstaller, with Flet's window
 program bundled, so nothing is downloaded at start-up) and the installer
-`dist\Pinglish-Setup-1.06.exe`. Upload the installer to a GitHub release
+`dist\Pinglish-Setup-1.07.exe`. Upload the installer to a GitHub release
 together with its SHA-256 checksum, which the script prints.
 
 ## Troubleshooting
@@ -344,7 +363,10 @@ together with its SHA-256 checksum, which the script prints.
 
 ## Privacy
 
-- Text conversion runs entirely on your PC.
+- Text conversion and offline translation run entirely on your PC.
+- Only if you choose Google or Microsoft for the English box, the text in that
+  box is sent to that service. "Open in Google Translate" opens your browser with
+  the text.
 - When you use the mic, your audio is sent to Google's speech service for
   recognition. Nothing is sent while the mic is off.
 - The installer shows this and lets you turn speech recognition off.
@@ -373,8 +395,9 @@ Until then, you can check that an installer is genuine:
 - Committers and reviewers: [MindDriverTUWIEN](https://github.com/MindDriverTUWIEN)
 - Approvers: [MindDriverTUWIEN](https://github.com/MindDriverTUWIEN)
 - Privacy policy: this program does not transfer any information to other
-  networked systems unless the user presses the mic button: then the recorded
-  speech is sent to Google for recognition, as described in the
+  networked systems unless the user presses the mic button (the recorded
+  speech is sent to Google for recognition), chooses an online translation
+  service, or opens Google Translate, as described in the
   [privacy policy](PRIVACY.md). Speech recognition can be turned off during
   installation.
 
@@ -390,6 +413,8 @@ Please describe the Pinglish you typed, what you got and what you expected.
 - Conversion engine and base word list:
   [elektito/finglish](https://github.com/elektito/finglish) (MIT)
 - UI: [Flet](https://flet.dev/)
+- Translation models: [Firefox Translations](https://github.com/mozilla/translations)
+  (Mozilla Public License 2.0), see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 - Font: [Vazirmatn](https://github.com/rastikerdar/vazirmatn)
   (SIL Open Font License, see `assets/fonts/OFL.txt`)
 - Audio: [python-sounddevice](https://github.com/spatialaudio/python-sounddevice)

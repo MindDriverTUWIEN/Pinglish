@@ -1,7 +1,7 @@
 # Builds dist\Pinglish\Pinglish.exe (PyInstaller) and dist\Pinglish-Setup-<version>.exe (Inno Setup).
 # Run from anywhere:  .\installer\build.ps1
 # Needs: the project's .venv with requirements + pyinstaller, and Inno Setup 6 or 7.
-param([string]$Version = "1.06")
+param([string]$Version = "1.07")
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -21,6 +21,10 @@ $iscc = @(
     "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
 ) | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $iscc) { throw "Inno Setup (ISCC.exe) not found. Install it from https://jrsoftware.org/isdl.php" }
+
+Write-Host "Checking the offline translation models..." -ForegroundColor Cyan
+& (Join-Path $root ".venv\Scripts\python.exe") scripts\get_models.py
+if ($LASTEXITCODE -ne 0) { throw "The translation models could not be downloaded" }
 
 Write-Host "1/2 Building Pinglish.exe with PyInstaller..." -ForegroundColor Cyan
 $env:PINGLISH_VERSION = $Version

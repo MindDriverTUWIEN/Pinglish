@@ -8,10 +8,12 @@ Pinglish has no accounts, no analytics, no telemetry and no ads.
 
 - Everything you type and its conversion to Persian. Text conversion runs
   entirely on your PC.
+- Offline translation between English and Persian, which is the default. The
+  English meaning shown under Persian Output is always made on your PC.
 - Your spelling corrections, settings and the start-up log, in
   `%LOCALAPPDATA%\Pinglish` (installed) or `data\` (run from source).
 
-## What is sent, and only when you use the microphone
+## What is sent when you use the microphone
 
 When you press the mic button, Pinglish records your speech and sends the audio
 over HTTPS to Google for speech recognition, phrase by phrase, until you stop
@@ -25,6 +27,21 @@ it. Nothing is recorded or sent while the mic is off.
 Google processes this audio under its own terms:
 [Google Privacy Policy](https://policies.google.com/privacy).
 Pinglish itself does not store your audio.
+
+## Online translation, only if you choose it
+
+- The English box translates offline unless you choose Google Translate or
+  Microsoft Translator in its settings and enter your own key. From then on, the
+  text in the English box is sent over HTTPS to that service while you type.
+  Choose "Offline on this PC" to stop this.
+- "Open in Google Translate" opens your browser and hands the current text to
+  `translate.google.com`. This happens only when you click the button.
+- Your key is saved on your PC in `translate_online.json`, without encryption, and is
+  sent only to the service it belongs to.
+
+These services process the text under their own terms:
+[Google Privacy Policy](https://policies.google.com/privacy),
+[Microsoft Privacy Statement](https://privacy.microsoft.com/privacystatement).
 
 ## Turning speech recognition off
 
@@ -48,10 +65,12 @@ Pinglish هیچ حساب کاربری، آمارگیری، داده‌فرستی
 ### چه چیزی روی کامپیوتر شما می‌ماند
 
 - هرچه تایپ می‌کنید و تبدیل آن به فارسی. تبدیل متن کاملاً روی کامپیوتر شما انجام می‌شود.
+- ترجمهٔ آفلاین میان انگلیسی و فارسی، که حالت پیش‌فرض است. معنی انگلیسی زیر
+  Persian Output همیشه روی کامپیوتر شما ساخته می‌شود.
 - اصلاح‌های املایی، تنظیمات و گزارش راه‌اندازی، در `%LOCALAPPDATA%\Pinglish`
   (نسخهٔ نصب‌شده) یا `data\` (اجرا از سورس).
 
-### چه چیزی فرستاده می‌شود، فقط وقتی از میکروفون استفاده می‌کنید
+### چه چیزی هنگام استفاده از میکروفون فرستاده می‌شود
 
 وقتی دکمهٔ میکروفون را می‌زنید، Pinglish گفتار شما را ضبط می‌کند و صدا را عبارت به
 عبارت با HTTPS برای تشخیص گفتار به Google می‌فرستد، تا وقتی که آن را متوقف کنید.
@@ -65,6 +84,21 @@ Pinglish هیچ حساب کاربری، آمارگیری، داده‌فرستی
 Google این صدا را طبق شرایط خودش پردازش می‌کند:
 [سیاست حفظ حریم خصوصی Google](https://policies.google.com/privacy).
 خود Pinglish صدای شما را ذخیره نمی‌کند.
+
+### ترجمهٔ آنلاین، فقط اگر خودتان انتخاب کنید
+
+- کادر انگلیسی آفلاین ترجمه می‌کند، مگر این‌که در تنظیمات آن Google Translate یا
+  Microsoft Translator را انتخاب و کلید خودتان را وارد کنید. از آن پس، متن کادر
+  انگلیسی هنگام نوشتن با HTTPS به همان سرویس فرستاده می‌شود. برای توقف،
+  «Offline on this PC» را انتخاب کنید.
+- دکمهٔ «Open in Google Translate» مرورگر را باز می‌کند و متن فعلی را به
+  `translate.google.com` می‌دهد؛ فقط وقتی روی آن کلیک کنید.
+- کلید شما بدون رمزگذاری در فایل `translate_online.json` روی کامپیوترتان ذخیره و فقط به
+  سرویس خودش فرستاده می‌شود.
+
+این سرویس‌ها متن را طبق شرایط خودشان پردازش می‌کنند:
+[Google](https://policies.google.com/privacy)،
+[Microsoft](https://privacy.microsoft.com/privacystatement).
 
 ### خاموش کردن تشخیص گفتار
 
