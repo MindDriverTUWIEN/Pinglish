@@ -93,6 +93,10 @@ Python oder andere Software wird nicht benötigt. Einzelheiten unter
   erscheint. Das läuft offline auf dem eigenen PC mit den Modellen von
   [Firefox Translations](https://github.com/mozilla/translations). Mit eigenem Schlüssel
   lassen sich stattdessen Google Translate oder Microsoft Translator wählen.
+- **Sehen, wie man es schreibt.** Englischer Text erscheint links auch als Pinglish:
+  *How was your day?* → `roozat chetor bood?`. Ein Bindestrich zeigt das
+  verbindende *-e*, das man spricht, aber im Persischen nicht schreibt:
+  `doost-e man` (دوست من).
 - **Was heißt das?** Unter Persian Output steht die englische Bedeutung von
   Pinglish oder Gesprochenem: `kheili delam barat tang shode` → *I miss you so much*.
 - **In Google Translate öffnen.** Ein Klick öffnet die Webseite mit dem Text.
@@ -336,11 +340,13 @@ Pinglish/
 ├── community_patches.py       # Von Hand gepflegte Schreibweisen, zur Laufzeit eingebunden
 ├── data/
 │   ├── community_dict.txt     # Mitgeliefertes Wörterbuch
-│   └── community_dict_meta.json
+│   ├── community_dict_meta.json
+│   └── pronunciation.tsv      # Aussprache persischer Wörter in Pinglish
 ├── assets/                    # Symbole und die Schrift Vazirmatn
 ├── docs/screenshots/          # Bilder für die README
 ├── scripts/
 │   ├── build_community_dict.py
+│   ├── build_pronunciation.py # Erstellt pronunciation.tsv aus HomoRich
 │   └── get_models.py          # Lädt die Übersetzungsmodelle
 ├── launch-hidden.vbs          # Starter ohne Konsole
 ├── create-desktop-shortcut.ps1
@@ -372,12 +378,12 @@ und [Inno Setup](https://jrsoftware.org/isinfo.php) 6 oder 7.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pyinstaller
-.\installer\build.ps1 -Version 1.07
+.\installer\build.ps1 -Version 1.08
 ```
 
 Das erzeugt `dist\Pinglish\Pinglish.exe` (PyInstaller, mit dem Fensterprogramm
 von Flet, sodass beim Start nichts heruntergeladen wird) und das
-Installationsprogramm `dist\Pinglish-Setup-1.07.exe`. Das Installationsprogramm
+Installationsprogramm `dist\Pinglish-Setup-1.08.exe`. Das Installationsprogramm
 zusammen mit seiner SHA-256-Prüfsumme, die das Skript ausgibt, in ein
 GitHub-Release hochladen.
 

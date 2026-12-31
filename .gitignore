@@ -21,6 +21,7 @@ dist/
 data/*
 !data/community_dict.txt
 !data/community_dict_meta.json
+!data/pronunciation.tsv
 *.log
 
 # Local tooling that is not part of the app

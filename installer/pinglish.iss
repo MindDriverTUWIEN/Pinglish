@@ -3,7 +3,7 @@
 ; (needs dist\Pinglish from PyInstaller first; build.ps1 does both)
 
 #ifndef AppVersion
-  #define AppVersion "1.07"
+  #define AppVersion "1.08"
 #endif
 #define AppName "Pinglish"
 #define AppExe "Pinglish.exe"

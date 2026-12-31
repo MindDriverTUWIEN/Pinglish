@@ -44,7 +44,7 @@ from PIL import Image, ImageDraw
 
 # Local clean converter (no prints)
 from paths import FLET_CLIENT_DIR, FROZEN, PACKAGED, PACKAGED_APP_ID, RES_DIR, USER_DIR, speech_enabled
-from converter import apply_user_correction, convert, convert_word, persian_punctuation, split_quoted, to_finglish, tokenize
+from converter import apply_user_correction, convert, convert_word, persian_punctuation, split_quoted, sentence_to_pinglish, to_finglish, tokenize
 from speech_fa import SpeechError, listen_persian, probe_microphone
 import translate_online
 import translator
@@ -294,7 +294,7 @@ def _schedule_native_window_icon():
 
 # ----------------------------- Constants & Paths -----------------------------
 APP_NAME = "Pinglish"
-APP_VERSION = "1.07"
+APP_VERSION = "1.08"
 APP_DIR = RES_DIR      # read-only resources (assets/, launcher)
 DATA_DIR = USER_DIR    # settings, log: data/ from source, %LOCALAPPDATA%\Pinglish installed
 if FROZEN and FLET_CLIENT_DIR.is_dir():
@@ -320,6 +320,9 @@ C_MUTED = ft.Colors.BLUE_GREY_600
 C_BORDER = ft.Colors.BLUE_GREY_200
 C_CHIP_ACTIVE = ft.Colors.AMBER_50
 C_CHIP_BORDER_ACTIVE = ft.Colors.AMBER_300
+
+
+PINGLISH_NOTE = "Type or paste Latin-script Persian"
 
 
 def _build_word_slots(
@@ -727,6 +730,7 @@ def main(page: ft.Page):
     #   1) Pinglish Input | English Input  (side by side)
     #   2) Suggested Alternatives  (empty until a Persian word is clicked)
     #   3) Persian Output          (converted sentence only — click a word to correct it)
+    pinglish_note = ft.Text(PINGLISH_NOTE, size=10, color=C_MUTED)
     input_field = ft.TextField(
         hint_text="Type Pinglish here…  e.g. salam chetori khoshahvalid?",
         multiline=True,
@@ -1062,11 +1066,16 @@ def main(page: ft.Page):
         timer.start()
 
     def set_source(new: str):
-        """Switch between the Pinglish and the English box; the other one turns pale."""
+        """Switch between the Pinglish and the English box.
+
+        English text is also shown as Pinglish. The other way round, the English
+        box turns pale, because its text no longer belongs to the Persian.
+        """
         nonlocal source, word_slots, pinglish_slots, selected_slot_index
         nonlocal draft_len, draft_input, english_job
         if new == source:
             return
+        pinglish_note.value = PINGLISH_NOTE if new == "pinglish" else "How to write your English text in Pinglish"
         if new == "english":
             pinglish_slots = word_slots
             word_slots = []
@@ -1077,7 +1086,6 @@ def main(page: ft.Page):
         draft_len = 0
         draft_input = ""
         english_job += 1  # an answer still on its way is no longer wanted
-        pinglish_side.opacity = 1.0 if new == "pinglish" else 0.45
         english_side.opacity = 1.0 if new == "english" else 0.45
 
     def on_english_change(value: str):
@@ -1087,12 +1095,28 @@ def main(page: ft.Page):
         else:
             page.update()
 
+    def show_as_pinglish(persian: str):
+        """Write translated Persian into Pinglish Input, so people see how to type and say it."""
+        nonlocal pinglish_slots
+        try:
+            text, words = sentence_to_pinglish(persian)
+            # Each Pinglish word keeps its Persian word when the box is edited later.
+            known = [
+                {"token": token, "alternatives": [(word, 1.0)], "selected_idx": 0} for token, word in words.items()
+            ]
+            pinglish_slots = _build_word_slots(text, previous_slots=known)
+        except Exception as ex:  # the translation itself is still fine
+            _log_launch(f"Pinglish for the translation failed: {type(ex).__name__}: {ex}")
+            text, pinglish_slots = "", []
+        input_field.value = text
+
     def translate_english(text: str, wait: bool = True):
         """English → Persian Output, after a short pause in typing."""
         nonlocal english_job, word_slots, current_persian, selected_slot_index, last_input_text
         english_job += 1
         job = english_job
         if not text.strip():
+            show_as_pinglish("")
             word_slots = []
             current_persian = ""
             selected_slot_index = None
@@ -1107,6 +1131,7 @@ def main(page: ft.Page):
             if job != english_job or source != "english":
                 return
             word_slots = _slots_from_translation(persian)
+            show_as_pinglish(persian)
             selected_slot_index = None
             last_input_text = text
             render_output()
@@ -1695,7 +1720,7 @@ def main(page: ft.Page):
         page.run_thread(action)
 
     # ---------------- Layout ----------------
-    def _section_label(icon, title: str, subtitle: str = ""):
+    def _section_label(icon, title: str, subtitle):
         return ft.Row(
             [
                 ft.Container(
@@ -1709,7 +1734,7 @@ def main(page: ft.Page):
                 ft.Column(
                     [
                         ft.Text(title, size=12, weight=ft.FontWeight.W_700, color=C_PRIMARY_DARK),
-                        ft.Text(subtitle, size=10, color=C_MUTED) if subtitle else ft.Container(),
+                        subtitle if isinstance(subtitle, ft.Text) else ft.Text(subtitle, size=10, color=C_MUTED),
                     ],
                     spacing=0,
                     tight=True,
@@ -1859,11 +1884,11 @@ def main(page: ft.Page):
 
     show_service()
     pinglish_side = _input_side(
-        _section_label(ft.Icons.KEYBOARD, "Pinglish Input", "Type or paste Latin-script Persian"),
+        _section_label(ft.Icons.KEYBOARD, "Pinglish Input", pinglish_note),
         input_field,
     )
     english_side = _input_side(
-        _section_label(ft.Icons.LANGUAGE, "English Input", "Translated into Persian"),
+        _section_label(ft.Icons.LANGUAGE, "English Input", "Translated into Persian and Pinglish"),
         english_field,
         [
             service_text,
@@ -2279,6 +2304,7 @@ def _self_test(report: str) -> None:
         translator.translate('Hello, how are you today? I use "Agents".', "en", "fa"),
         translator.translate("خیلی دلم برات تنگ شده.", "fa", "en"),
         convert("salam khubi?"),
+        sentence_to_pinglish(translator.translate("How was your day?", "en", "fa"))[0],
     ]
     Path(report).write_text("\n".join(lines) + "\n", encoding="utf-8")
 

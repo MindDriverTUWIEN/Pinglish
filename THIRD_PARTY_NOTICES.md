@@ -19,6 +19,15 @@ Splits text into the pieces the models work with.
 - License: [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)
 - Source: <https://github.com/google/sentencepiece>
 
+## Pronunciation list
+
+`data/pronunciation.tsv` is counted from the HomoRich dataset of Persian
+sentences by Mahta Fetrat and others.
+
+- License of the dataset: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+- Source: <https://github.com/MahtaFetrat/HomoRich-G2P-Persian>
+- Built with: `scripts/build_pronunciation.py`
+
 ## Others
 
 The conversion engine, the user interface, the font and the audio library are
