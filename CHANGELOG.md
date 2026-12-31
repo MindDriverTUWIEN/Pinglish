@@ -5,6 +5,27 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.07] - Not released yet
+
+### Added
+- English box next to Pinglish Input: English is translated into Persian as you
+  type, offline on your PC, with Mozilla's Firefox Translations models. Text in
+  double quotes stays in English there too.
+- English meaning of Pinglish and spoken text under Persian Output, with a copy
+  button. It is always made on your PC.
+- Optional online translation for the English box with your own Google Cloud or
+  Microsoft Translator key. If the service fails, the offline model steps in.
+- Button that opens the current text in Google Translate in the browser.
+
+### Changed
+- The privacy policy describes the optional online translation.
+- The installer is larger because it contains the translation models.
+
+### Fixed
+- Text in Pinglish Input uses the full width of the box before it wraps.
+- Spelling of everyday verb forms such as `shode` (شده), `rafte` (رفته),
+  `oomade` (اومده) and `miaram` (میارم).
+
 ## [1.06] - 2026-12-31
 
 ### Added

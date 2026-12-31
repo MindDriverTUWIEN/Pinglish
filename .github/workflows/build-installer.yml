@@ -45,12 +45,25 @@ jobs:
         id: version
         shell: pwsh
         run: |
-          $v = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}".TrimStart("v") } else { "1.06" }
+          $v = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}".TrimStart("v") } else { "1.07" }
           "version=$v" >> $env:GITHUB_OUTPUT
 
       - name: Build Pinglish.exe and the installer
         shell: pwsh
         run: .\installer\build.ps1 -Version ${{ steps.version.outputs.version }}
+
+      - name: Run the tests and translate with the finished Pinglish.exe
+        shell: pwsh
+        run: |
+          .\.venv\Scripts\python.exe -m unittest discover tests
+          if ($LASTEXITCODE -ne 0) { throw "Tests failed" }
+          $report = Join-Path $env:RUNNER_TEMP "self-test.txt"
+          $p = Start-Process dist\Pinglish\Pinglish.exe -ArgumentList "--self-test", $report -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "Self-test did not finish" }
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          $lines = Get-Content $report -Encoding utf8
+          $lines
+          if ($lines[0] -notmatch '"Agents"' -or $lines[1] -ne "I miss you so much.") { throw "Self-test: wrong translation" }
 
       - name: Upload unsigned installer
         id: upload-unsigned

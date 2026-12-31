@@ -27,6 +27,7 @@ import os
 import re
 import sys
 import threading
+import webbrowser
 import time
 import ctypes
 from ctypes import wintypes
@@ -43,8 +44,10 @@ from PIL import Image, ImageDraw
 
 # Local clean converter (no prints)
 from paths import FLET_CLIENT_DIR, FROZEN, PACKAGED, PACKAGED_APP_ID, RES_DIR, USER_DIR, speech_enabled
-from converter import apply_user_correction, convert, convert_word, persian_punctuation, to_finglish, tokenize
+from converter import apply_user_correction, convert, convert_word, persian_punctuation, split_quoted, to_finglish, tokenize
 from speech_fa import SpeechError, listen_persian, probe_microphone
+import translate_online
+import translator
 
 # ----------------------------- Windows native helpers (to force window hide like in Qt apps) -----------------------------
 def _hide_window_native(title: str):
@@ -291,7 +294,7 @@ def _schedule_native_window_icon():
 
 # ----------------------------- Constants & Paths -----------------------------
 APP_NAME = "Pinglish"
-APP_VERSION = "1.06"
+APP_VERSION = "1.07"
 APP_DIR = RES_DIR      # read-only resources (assets/, launcher)
 DATA_DIR = USER_DIR    # settings, log: data/ from source, %LOCALAPPDATA%\Pinglish installed
 if FROZEN and FLET_CLIENT_DIR.is_dir():
@@ -382,6 +385,39 @@ def _persian_from_slots(slots: List[Dict]) -> str:
         slot["alternatives"][slot["selected_idx"]][0] + persian_punctuation(slot["punct"])
         for slot in slots
     )
+
+
+def _slots_from_translation(persian: str) -> List[Dict]:
+    """Translated Persian → word slots, so it is shown like converted text."""
+    slots: List[Dict] = []
+
+    def add(word: str, punct: str):
+        slots.append(
+            {
+                "token": word,
+                "punct": punct,
+                "alternatives": [(word, 1.0)],
+                "selected_idx": 0,
+                "as_typed": True,
+                "translated": True,
+            }
+        )
+
+    for part, quoted in split_quoted(persian):
+        if quoted:
+            add(part, "")
+            continue
+        for lead, word, punct in re.findall(r"([^\w\s]*)(\w(?:\S*\w)?)?([^\w\s]*\s*)", part):
+            if word:
+                if lead:
+                    add(lead, "")
+                add(word, punct)
+            elif lead or punct:
+                if slots:  # the mark or space after a quoted term
+                    slots[-1]["punct"] += lead + punct
+                elif (lead + punct).strip():
+                    add(lead + punct, "")
+    return slots
 
 
 # Spoken commands while dictating Persian. Recognition often writes نقطه for نخته,
@@ -678,10 +714,17 @@ def main(page: ft.Page):
     draft_input = ""  # Pinglish of the unfinished spoken phrase, at the end of the input
     _esc_stop_hotkey = None
     mic_ui = threading.Lock()
+    # The box typed in last decides what Persian Output shows.
+    source = "pinglish"  # or "english"
+    pinglish_slots: List[Dict] = []  # kept while the English box is in use
+    english_job = 0     # number of the newest English → Persian request
+    meaning_job = 0     # number of the newest Persian → English request
+    meaning_for = ""    # Persian text the English line belongs to
+    online = translate_online.load_config()
 
     # ---------------- UI Components ----------------
     # Layout (always, top → bottom):
-    #   1) Pinglish Input
+    #   1) Pinglish Input | English Input  (side by side)
     #   2) Suggested Alternatives  (empty until a Persian word is clicked)
     #   3) Persian Output          (converted sentence only — click a word to correct it)
     input_field = ft.TextField(
@@ -698,6 +741,37 @@ def main(page: ft.Page):
         selection_color=ft.Colors.with_opacity(0.18, C_PRIMARY),
     )
     page.input_field = input_field
+
+    english_field = ft.TextField(
+        hint_text="Type English here…  e.g. How are you today?",
+        multiline=True,
+        min_lines=5,
+        max_lines=8,
+        text_style=ft.TextStyle(font_family=LATIN_FONT, size=15, color=ft.Colors.BLUE_GREY_800),
+        on_change=lambda e: on_english_change(e.control.value),
+        border=ft.InputBorder.NONE,
+        content_padding=ft.Padding(left=4, right=4, top=4, bottom=4),
+        cursor_color=C_PRIMARY,
+        selection_color=ft.Colors.with_opacity(0.18, C_PRIMARY),
+    )
+
+    # Under Persian Output: what the Pinglish or spoken text means in English.
+    meaning_text = ft.Text(
+        "", size=14, color=ft.Colors.BLUE_GREY_800, selectable=True,
+    )
+    meaning_row = ft.Row(
+        [
+            ft.Text("English", size=11, color=C_PRIMARY_DARK, weight=ft.FontWeight.W_700),
+            ft.Column([meaning_text], scroll=ft.ScrollMode.AUTO, expand=True, alignment=ft.MainAxisAlignment.CENTER),
+            ft.IconButton(
+                icon=ft.Icons.CONTENT_COPY, icon_size=16, icon_color=C_PRIMARY,
+                tooltip="Copy the English text", on_click=lambda e: on_copy_meaning(e),
+            ),
+        ],
+        spacing=10,
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        visible=False,
+    )
 
     # --- MIDDLE: Suggested Alternatives (NO alternatives live here until a click) ---
     sa_hint = ft.Text(
@@ -822,7 +896,9 @@ def main(page: ft.Page):
             word = _slot_persian(slot)
             n = len(slot.get("alternatives") or [])
             status_text.value = (
-                f"{word} stays as typed"
+                f"{word} was translated from English"
+                if slot.get("translated")
+                else f"{word} stays as typed"
                 if slot.get("as_typed")
                 else f"Selected «{word}» — pick the correct spelling in Suggested Alternatives (dropdown)"
                 if n > 1
@@ -879,7 +955,9 @@ def main(page: ft.Page):
                     on_click=make_word_click_handler(idx),
                     ink=True,
                     tooltip=(
-                        "Stays as typed"
+                        "Translated from English"
+                        if slot.get("translated")
+                        else "Stays as typed"
                         if slot.get("as_typed")
                         else f"Click to correct this word ({slot['token']})"
                     ),
@@ -975,6 +1053,224 @@ def main(page: ft.Page):
     def render_output():
         render_persian_output()
         render_suggested_alternatives()
+        update_meaning()
+
+    # ---------------- Translation ----------------
+    def _in_background(delay: float, work):
+        timer = threading.Timer(delay, work)
+        timer.daemon = True
+        timer.start()
+
+    def set_source(new: str):
+        """Switch between the Pinglish and the English box; the other one turns pale."""
+        nonlocal source, word_slots, pinglish_slots, selected_slot_index
+        nonlocal draft_len, draft_input, english_job
+        if new == source:
+            return
+        if new == "english":
+            pinglish_slots = word_slots
+            word_slots = []
+        else:
+            word_slots = pinglish_slots
+        source = new
+        selected_slot_index = None
+        draft_len = 0
+        draft_input = ""
+        english_job += 1  # an answer still on its way is no longer wanted
+        pinglish_side.opacity = 1.0 if new == "pinglish" else 0.45
+        english_side.opacity = 1.0 if new == "english" else 0.45
+
+    def on_english_change(value: str):
+        set_source("english")
+        if settings.live_conversion:
+            translate_english(value or "")
+        else:
+            page.update()
+
+    def translate_english(text: str, wait: bool = True):
+        """English → Persian Output, after a short pause in typing."""
+        nonlocal english_job, word_slots, current_persian, selected_slot_index, last_input_text
+        english_job += 1
+        job = english_job
+        if not text.strip():
+            word_slots = []
+            current_persian = ""
+            selected_slot_index = None
+            render_output()
+            page.update()
+            return
+        config = dict(online)
+        service = config["service"]
+
+        def show(persian: str, note: str):
+            nonlocal word_slots, selected_slot_index, last_input_text
+            if job != english_job or source != "english":
+                return
+            word_slots = _slots_from_translation(persian)
+            selected_slot_index = None
+            last_input_text = text
+            render_output()
+            if settings.auto_copy_on_convert:
+                pyperclip.copy(current_persian)
+            status_text.value = note
+            page.update()
+
+        def fail(note: str):
+            if job == english_job:
+                status_text.value = note
+                page.update()
+
+        def work():
+            if job != english_job:
+                return  # more was typed meanwhile
+            problem = ""
+            try:
+                if service != translate_online.OFFLINE:
+                    try:
+                        persian = translator.translate(text, "en", "fa", translate_online.engine(config))
+                        _on_ui(show, persian, f"Translated by {translate_online.NAMES[service]}")
+                        return
+                    except (translator.TranslationError, KeyError, IndexError, TypeError) as ex:
+                        problem = str(ex) if isinstance(ex, translator.TranslationError) else (
+                            f"{translate_online.NAMES[service]} sent an unexpected answer")
+                        _log_launch(f"Online translation failed: {problem}")
+                persian = translator.translate(text, "en", "fa")
+                _on_ui(show, persian, (f"{problem}. " if problem else "") + "Translated offline on this PC")
+            except translator.TranslationError as ex:
+                _on_ui(fail, str(ex))
+            except Exception as ex:
+                _log_launch(f"Translation failed: {type(ex).__name__}: {ex}")
+                _on_ui(fail, "Translation failed. Try again.")
+
+        # Online services count every character sent, so wait for a longer pause.
+        _in_background((0.25 if service == translate_online.OFFLINE else 0.9) if wait else 0, work)
+
+    def update_meaning():
+        """English line for Pinglish and spoken text. Always made on this PC."""
+        nonlocal meaning_job, meaning_for
+        persian = current_persian if source == "pinglish" else ""
+        if persian == meaning_for:
+            return
+        meaning_for = persian
+        meaning_job += 1
+        job = meaning_job
+        if not persian.strip() or not translator.available("fa", "en"):
+            meaning_text.value = ""
+            meaning_row.visible = False
+            return
+
+        def show(english: str):
+            if job != meaning_job:
+                return
+            meaning_text.value = english
+            meaning_row.visible = bool(english.strip())
+            lines = sum(1 + len(line) // 130 for line in english.split("\n"))
+            meaning_row.height = 32 if lines == 1 else min(lines, 4) * 21 + 4  # more lines scroll
+            page.update()
+
+        def work():
+            if job != meaning_job:
+                return
+            try:
+                english = translator.translate(persian, "fa", "en")
+            except Exception as ex:
+                _log_launch(f"English line failed: {type(ex).__name__}: {ex}")
+                english = ""
+            _on_ui(show, english)
+
+        _in_background(0.3, work)
+
+    def on_copy_meaning(_):
+        if meaning_text.value:
+            pyperclip.copy(meaning_text.value)
+            status_text.value = "English text copied to clipboard"
+            page.update()
+
+    def on_open_google(_):
+        """Open the Google Translate website with the current text."""
+        if source == "english":
+            text, pair = english_field.value or "", ("en", "fa")
+        else:
+            text, pair = current_persian, ("fa", "en")
+        webbrowser.open(translate_online.google_page(text.strip(), *pair))
+        status_text.value = "Opened Google Translate in your browser"
+        page.update()
+
+    def on_translation_settings(_):
+        choice = ft.RadioGroup(
+            value=online["service"],
+            content=ft.Column(
+                [
+                    ft.Radio(value=translate_online.OFFLINE, label="Offline on this PC (nothing is sent)"),
+                    ft.Radio(value=translate_online.GOOGLE, label="Google Translate, with my own Google Cloud key"),
+                    ft.Radio(value=translate_online.MICROSOFT, label="Microsoft Translator, with my own Azure key"),
+                ],
+                tight=True,
+                spacing=0,
+            ),
+        )
+        google_key = ft.TextField(
+            label="Google Cloud key", value=online["google_key"], password=True, can_reveal_password=True)
+        microsoft_key = ft.TextField(
+            label="Microsoft key", value=online["microsoft_key"], password=True, can_reveal_password=True)
+        microsoft_region = ft.TextField(
+            label="Microsoft region, e.g. westeurope", value=online["microsoft_region"])
+        problem = ft.Text("", size=12, color=ft.Colors.RED_400)
+
+        def save(_):
+            new = {
+                "service": choice.value or translate_online.OFFLINE,
+                "google_key": (google_key.value or "").strip(),
+                "microsoft_key": (microsoft_key.value or "").strip(),
+                "microsoft_region": (microsoft_region.value or "").strip(),
+            }
+            if new["service"] != translate_online.OFFLINE and not new[f"{new['service']}_key"]:
+                problem.value = f"Enter your key for {translate_online.NAMES[new['service']]} first."
+                page.update()
+                return
+            try:
+                translate_online.save_config(new)
+            except OSError as ex:
+                problem.value = f"Could not save: {ex}"
+                page.update()
+                return
+            online.update(new)
+            page.pop_dialog()
+            show_service()
+            status_text.value = f"English box: {translate_online.NAMES[new['service']]}"
+            if source == "english":
+                translate_english(english_field.value or "", wait=False)
+            page.update()
+
+        page.show_dialog(
+            ft.AlertDialog(
+                title=ft.Text("Translate English with", size=18),
+                content=ft.Column(
+                    [
+                        choice,
+                        google_key,
+                        microsoft_key,
+                        microsoft_region,
+                        ft.Text(
+                            "Online services usually translate better. The text in the English box is then "
+                            "sent to Google or Microsoft, and long use can cost money on your account. "
+                            "Keys are saved on this PC only.",
+                            size=12,
+                            color=C_MUTED,
+                        ),
+                        problem,
+                    ],
+                    tight=True,
+                    width=460,
+                    horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                    spacing=10,
+                ),
+                actions=[
+                    ft.TextButton("Cancel", on_click=lambda e: page.pop_dialog()),
+                    ft.FilledButton("Save", on_click=save),
+                ],
+            )
+        )
 
     def apply_alternative_as_correct(alt_index: int):
         """Dropdown choice becomes the correct word in Persian Output."""
@@ -1021,6 +1317,7 @@ def main(page: ft.Page):
 
     def perform_conversion(text: str, from_user: bool = True):
         nonlocal current_persian, last_input_text, word_slots, selected_slot_index, draft_len, draft_input
+        set_source("pinglish")
         draft_len = 0
         draft_input = ""
         try:
@@ -1086,6 +1383,8 @@ def main(page: ft.Page):
 
     def on_input_change(value: str):
         if not settings.live_conversion:
+            set_source("pinglish")
+            page.update()
             return
         perform_conversion(value or "", from_user=True)
 
@@ -1108,6 +1407,7 @@ def main(page: ft.Page):
                 draft_len = 0
                 draft_input = ""
             return False
+        set_source("pinglish")  # speech continues the Pinglish text
         if draft_len:
             if selected_slot_index is not None and selected_slot_index >= len(word_slots) - draft_len:
                 selected_slot_index = None
@@ -1289,7 +1589,10 @@ def main(page: ft.Page):
 
     # ---------------- Action Buttons ----------------
     def on_convert_click(_):
-        perform_conversion(input_field.value or "", from_user=True)
+        if source == "english":
+            translate_english(english_field.value or "", wait=False)
+        else:
+            perform_conversion(input_field.value or "", from_user=True)
 
     def on_copy_persian(_):
         if current_persian:
@@ -1320,7 +1623,10 @@ def main(page: ft.Page):
 
     def on_clear(_):
         nonlocal word_slots, current_persian, selected_slot_index, draft_len, draft_input
+        set_source("pinglish")
         input_field.value = ""
+        english_field.value = ""
+        english_side.opacity = 1.0
         word_slots = []
         current_persian = ""
         selected_slot_index = None
@@ -1451,7 +1757,7 @@ def main(page: ft.Page):
                         ft.Column(
                             [
                                 ft.Text(APP_NAME, size=20, weight=ft.FontWeight.W_700, color=ft.Colors.BLUE_GREY_900),
-                                ft.Text("Offline Pinglish → Persian", size=11, color=C_MUTED),
+                                ft.Text("Pinglish and English → Persian", size=11, color=C_MUTED),
                             ],
                             spacing=0,
                             tight=True,
@@ -1511,21 +1817,64 @@ def main(page: ft.Page):
         border=ft.Border(bottom=ft.BorderSide(1, C_BORDER)),
     )
 
-    input_card = ft.Container(
-        content=ft.Column(
-            [
-                _section_label(ft.Icons.KEYBOARD, "Pinglish Input", "Type or paste Latin-script Persian"),
-                ft.Divider(height=1, color=C_BORDER),
-                input_field,
-            ],
-            spacing=10,
-            tight=True,
-        ),
-        bgcolor=C_CARD,
-        border_radius=16,
-        padding=16,
-        border=ft.Border.all(1, C_BORDER),
-        shadow=ft.BoxShadow(blur_radius=12, color=ft.Colors.with_opacity(0.05, ft.Colors.BLACK), offset=ft.Offset(0, 3)),
+    def _input_side(label, field, buttons=()):
+        return ft.Container(
+            content=ft.Column(
+                [
+                    ft.Row(
+                        [label, ft.Container(expand=True), *buttons],
+                        height=32,
+                        spacing=2,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    ),
+                    ft.Divider(height=1, color=C_BORDER),
+                    field,
+                ],
+                spacing=10,
+                tight=True,
+                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+            ),
+            bgcolor=C_CARD,
+            border_radius=16,
+            padding=16,
+            border=ft.Border.all(1, C_BORDER),
+            shadow=ft.BoxShadow(blur_radius=12, color=ft.Colors.with_opacity(0.05, ft.Colors.BLACK), offset=ft.Offset(0, 3)),
+            expand=1,
+            animate_opacity=150,
+        )
+
+    def _small_button(icon, tooltip: str, on_click):
+        return ft.IconButton(
+            icon=icon, icon_size=16, icon_color=C_PRIMARY, width=32, height=32, padding=0,
+            tooltip=tooltip, on_click=on_click,
+        )
+
+    service_text = ft.Text("", size=10, color=C_MUTED)
+
+    def show_service():
+        service = online["service"]
+        service_text.value = (
+            "Offline" if service == translate_online.OFFLINE else f"Online: {translate_online.NAMES[service]}"
+        )
+
+    show_service()
+    pinglish_side = _input_side(
+        _section_label(ft.Icons.KEYBOARD, "Pinglish Input", "Type or paste Latin-script Persian"),
+        input_field,
+    )
+    english_side = _input_side(
+        _section_label(ft.Icons.LANGUAGE, "English Input", "Translated into Persian"),
+        english_field,
+        [
+            service_text,
+            _small_button(ft.Icons.TUNE, "Offline or online translation", on_translation_settings),
+            _small_button(ft.Icons.OPEN_IN_NEW, "Open in Google Translate (browser)", on_open_google),
+        ],
+    )
+    input_card = ft.Row(
+        [pinglish_side, english_side],
+        spacing=14,
+        vertical_alignment=ft.CrossAxisAlignment.START,
     )
 
     # MIDDLE — Suggested Alternatives (idle until a Persian word is clicked)
@@ -1578,6 +1927,7 @@ def main(page: ft.Page):
                 ),
                 ft.Divider(height=1, color=C_BORDER),
                 persian_output_host,
+                meaning_row,
             ],
             spacing=10,
             tight=True,
@@ -1923,7 +2273,20 @@ def _close_window_with_app() -> bool:
         return False
 
 
+def _self_test(report: str) -> None:
+    """Pinglish.exe --self-test FILE: check that a finished build can translate."""
+    lines = [
+        translator.translate('Hello, how are you today? I use "Agents".', "en", "fa"),
+        translator.translate("خیلی دلم برات تنگ شده.", "fa", "en"),
+        convert("salam khubi?"),
+    ]
+    Path(report).write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--self-test":
+        _self_test(sys.argv[2])
+        sys.exit(0)
     # Run as a desktop Flet app (0.8x+ style).
     # ft.run(main, ...) is the current recommended way (main is positional).
     # Use absolute assets_dir for reliability when launched via VBS/pythonw.

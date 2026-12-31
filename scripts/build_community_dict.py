@@ -25,6 +25,11 @@ META = ROOT / "data" / "community_dict_meta.json"
 # Multiple Latin variants map to the same Persian form on purpose.
 # ---------------------------------------------------------------------------
 EXTRA_ENTRIES: dict[str, str] = {
+    # --- Everyday verb forms the engine cuts short (shode was شد) ---
+    "shode": "شده", "rafte": "رفته", "umade": "اومده", "oomade": "اومده", "omade": "اومده",
+    "khorde": "خورده", "nakarde": "نکرده", "bude": "بوده", "boode": "بوده", "dade": "داده",
+    "miaram": "میارم", "miari": "میاری", "miare": "میاره", "miarim": "میاریم",
+    "miarin": "میارین", "miaran": "میارن", "biaram": "بیارم",
     # --- Core pronouns / particles ---
     "man": "من", "to": "تو", "u": "او", "ou": "او", "oo": "او",
     "ma": "ما", "maa": "ما", "shoma": "شما", "shomaa": "شما",

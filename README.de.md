@@ -89,6 +89,13 @@ Python oder andere Software wird nicht benötigt. Einzelheiten unter
 - **Englisch in Anführungszeichen bleibt Englisch.** Ein Begriff in doppelten
   Anführungszeichen bleibt wie getippt: Aus `man az "Agents" estefade mikonam`
   wird `من از "Agents" استفاده می‌کنم`.
+- **Englisch → Persisch.** Englisch in das rechte Feld tippen, und Persisch
+  erscheint. Das läuft offline auf dem eigenen PC mit den Modellen von
+  [Firefox Translations](https://github.com/mozilla/translations). Mit eigenem Schlüssel
+  lassen sich stattdessen Google Translate oder Microsoft Translator wählen.
+- **Was heißt das?** Unter Persian Output steht die englische Bedeutung von
+  Pinglish oder Gesprochenem: `kheili delam barat tang shode` → *I miss you so much*.
+- **In Google Translate öffnen.** Ein Klick öffnet die Webseite mit dem Text.
 - **Sprache zu Text (fa-IR).** Mikrofon drücken und Persisch sprechen. Die
   Wörter erscheinen schon während des Sprechens, und jede Phrase wird durch das
   endgültige Ergebnis der Spracherkennung ersetzt.
@@ -155,6 +162,7 @@ cd Pinglish
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+python scripts/get_models.py   # Offline-Übersetzungsmodelle, etwa 35 MB
 ```
 
 Die Abhängigkeiten sind auf feste Versionen gesetzt. Die Oberfläche ist für die
@@ -174,10 +182,18 @@ Die App mit einer dieser Möglichkeiten starten:
 
 Das Fenster hat drei Bereiche, von oben nach unten:
 
-1. **Pinglish Input**: Persisch in lateinischer Schrift tippen oder einfügen.
+1. **Pinglish Input** und rechts daneben **English Input**. Das zuletzt benutzte
+   Feld bestimmt, was Persian Output zeigt; das andere wird blass.
 2. **Suggested Alternatives**: leer, bis man ein Wort in Persian Output anklickt.
    Dann die richtige Schreibweise aus der Liste wählen.
-3. **Persian Output**: der umgewandelte Text, mit dem Mikrofon-Knopf in der Kopfzeile.
+3. **Persian Output**: der umgewandelte oder übersetzte Text, mit dem
+   Mikrofon-Knopf in der Kopfzeile und der englischen Bedeutung darunter.
+
+Für einen Online-Dienst im englischen Feld auf das Regler-Symbol in dessen
+Kopfzeile klicken, Google oder Microsoft wählen und den eigenen Schlüssel
+eintragen. Standard ist die Offline-Übersetzung; sie springt auch ein, wenn der
+Dienst nicht erreichbar ist. Maschinelle Übersetzung macht Fehler, vor allem bei
+Redewendungen; wichtige Texte also prüfen.
 
 Der Schalter **Live convert** ist bei jedem Start eingeschaltet. Ausgeschaltet
 wird nur umgewandelt, wenn man **Convert** drückt.
@@ -286,6 +302,7 @@ mitgelieferten Wörterbuch).
 | `data/settings.json` | Tastenkürzel, automatisches Kopieren und Fenstergröße |
 | `data/speech_key.txt` | Optional: ersetzt den eingebauten Schlüssel des kostenlosen Endpunkts |
 | `data/google_cloud_key.txt` | Optional: eigener Google-Cloud-Schlüssel |
+| `data/translate_online.json` | Optional: Online-Übersetzungsdienst und Schlüssel |
 | `data/finglish_launch.log` | Start- und Mikrofon-Protokoll zur Fehlersuche |
 
 <a id="how-it-works"></a>
@@ -313,6 +330,8 @@ Pinglish/
 ├── main.py                    # Flet-Oberfläche, Infobereich-Symbol, Tastenkürzel, Mikrofon
 ├── converter.py               # Umwandlung Pinglish ⇄ Persisch und Satzzeichen
 ├── paths.py                   # Wo Ressourcen und Benutzerdateien liegen
+├── translator.py              # Offline-Übersetzung Englisch ⇄ Persisch (NumPy)
+├── translate_online.py        # Optional: Übersetzung mit Google / Microsoft
 ├── speech_fa.py               # Mikrofonaufnahme und persische Spracherkennung
 ├── community_patches.py       # Von Hand gepflegte Schreibweisen, zur Laufzeit eingebunden
 ├── data/
@@ -321,7 +340,8 @@ Pinglish/
 ├── assets/                    # Symbole und die Schrift Vazirmatn
 ├── docs/screenshots/          # Bilder für die README
 ├── scripts/
-│   └── build_community_dict.py
+│   ├── build_community_dict.py
+│   └── get_models.py          # Lädt die Übersetzungsmodelle
 ├── launch-hidden.vbs          # Starter ohne Konsole
 ├── create-desktop-shortcut.ps1
 ├── run.bat / run.ps1          # Starter mit Konsole, zur Fehlersuche
@@ -352,12 +372,12 @@ und [Inno Setup](https://jrsoftware.org/isinfo.php) 6 oder 7.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pyinstaller
-.\installer\build.ps1 -Version 1.06
+.\installer\build.ps1 -Version 1.07
 ```
 
 Das erzeugt `dist\Pinglish\Pinglish.exe` (PyInstaller, mit dem Fensterprogramm
 von Flet, sodass beim Start nichts heruntergeladen wird) und das
-Installationsprogramm `dist\Pinglish-Setup-1.06.exe`. Das Installationsprogramm
+Installationsprogramm `dist\Pinglish-Setup-1.07.exe`. Das Installationsprogramm
 zusammen mit seiner SHA-256-Prüfsumme, die das Skript ausgibt, in ein
 GitHub-Release hochladen.
 
@@ -377,7 +397,10 @@ GitHub-Release hochladen.
 <a id="privacy"></a>
 ## Datenschutz
 
-- Die Textumwandlung läuft vollständig auf dem eigenen PC.
+- Textumwandlung und Offline-Übersetzung laufen vollständig auf dem eigenen PC.
+- Nur wenn Google oder Microsoft für das englische Feld gewählt ist, wird der Text
+  dieses Feldes an den Dienst gesendet. „In Google Translate öffnen“ öffnet den
+  Browser mit dem Text.
 - Bei Nutzung des Mikrofons wird das Audio zur Erkennung an den Sprachdienst von
   Google gesendet. Bei ausgeschaltetem Mikrofon wird nichts gesendet.
 - Das Installationsprogramm weist darauf hin und lässt die Spracherkennung
@@ -410,9 +433,9 @@ Die Echtheit eines Installationsprogramms von GitHub lässt sich so prüfen:
 - Committer und Prüfer: [MindDriverTUWIEN](https://github.com/MindDriverTUWIEN)
 - Freigabe: [MindDriverTUWIEN](https://github.com/MindDriverTUWIEN)
 - Datenschutz: Dieses Programm überträgt keine Informationen an andere vernetzte
-  Systeme, außer wenn der Benutzer den Mikrofon-Knopf drückt: Dann wird die
-  Aufnahme zur Erkennung an Google gesendet, wie in der
-  [Datenschutzerklärung](PRIVACY.md) beschrieben. Die Spracherkennung lässt sich
+  Systeme, außer wenn der Benutzer den Mikrofon-Knopf drückt (die Aufnahme geht
+  zur Erkennung an Google), einen Online-Übersetzungsdienst wählt oder Google
+  Translate öffnet, wie in der [Datenschutzerklärung](PRIVACY.md) beschrieben. Die Spracherkennung lässt sich
   bei der Installation abschalten.
 
 Einzelheiten: [docs/code-signing.md](docs/code-signing.md) (auf Englisch).
@@ -430,6 +453,8 @@ wurde.
 - Umwandlungs-Engine und Grundwortliste:
   [elektito/finglish](https://github.com/elektito/finglish) (MIT)
 - Oberfläche: [Flet](https://flet.dev/)
+- Übersetzungsmodelle: [Firefox Translations](https://github.com/mozilla/translations)
+  (Mozilla Public License 2.0), siehe [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 - Schrift: [Vazirmatn](https://github.com/rastikerdar/vazirmatn)
   (SIL Open Font License, siehe `assets/fonts/OFL.txt`)
 - Audio: [python-sounddevice](https://github.com/spatialaudio/python-sounddevice)

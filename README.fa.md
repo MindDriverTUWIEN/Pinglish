@@ -88,6 +88,13 @@
 - **انگلیسی داخل گیومه انگلیسی می‌ماند.** عبارت داخل `" "` همان‌طور که نوشته‌اید
   می‌ماند: `man az "Agents" estefade mikonam` می‌شود
   `من از "Agents" استفاده می‌کنم`.
+- **انگلیسی به فارسی.** در کادر سمت راست انگلیسی بنویسید تا فارسی آن ظاهر شود. این
+  کار با مدل‌های [Firefox Translations](https://github.com/mozilla/translations) آفلاین و روی
+  کامپیوتر شما انجام می‌شود. با کلید خودتان می‌توانید Google Translate یا
+  Microsoft Translator را انتخاب کنید.
+- **معنی به انگلیسی.** معنی انگلیسی متن پینگلیش یا گفتار زیر Persian Output دیده
+  می‌شود: `kheili delam barat tang shode` ← *I miss you so much*.
+- **باز کردن در Google Translate.** با یک کلیک، سایت با متن شما باز می‌شود.
 - **گفتار به متن (fa-IR).** دکمهٔ میکروفون را بزنید و فارسی صحبت کنید. کلمه‌ها
   همزمان با صحبت‌تان ظاهر می‌شوند و هر عبارت با نتیجهٔ نهایی تشخیص جایگزین می‌شود.
   - گفتهٔ شما به‌صورت پینگلیش در Pinglish Input هم نوشته می‌شود
@@ -150,6 +157,7 @@ cd Pinglish
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+python scripts/get_models.py   # offline translation models, about 35 MB
 ```
 
 نسخهٔ وابستگی‌ها ثابت شده است. رابط کاربری برای Flet 0.85 نوشته شده و با
@@ -169,10 +177,17 @@ Flet 1.x سازگار نیست.
 
 پنجره از بالا به پایین سه بخش دارد:
 
-1. **Pinglish Input**: فارسی با حروف لاتین را تایپ یا جای‌گذاری کنید.
+1. **Pinglish Input** و در سمت راست آن **English Input**. کادری که آخرین بار در آن
+   نوشته‌اید تعیین می‌کند Persian Output چه نشان دهد؛ کادر دیگر کم‌رنگ می‌شود.
 2. **Suggested Alternatives**: تا روی کلمه‌ای در Persian Output کلیک نکنید
    خالی است. املای درست را از فهرست کشویی انتخاب کنید.
-3. **Persian Output**: متن تبدیل‌شده، با دکمهٔ میکروفون در عنوان آن.
+3. **Persian Output**: متن تبدیل‌شده یا ترجمه‌شده، با دکمهٔ میکروفون در عنوان آن و
+   معنی انگلیسی در زیر آن.
+
+برای استفاده از سرویس آنلاین در کادر انگلیسی، روی نماد تنظیم در عنوان آن کلیک کنید،
+Google یا Microsoft را انتخاب و کلید خودتان را وارد کنید. پیش‌فرض ترجمهٔ آفلاین است و
+اگر سرویس در دسترس نباشد هم از آن استفاده می‌شود. ترجمهٔ ماشینی، به‌ویژه در
+اصطلاح‌ها، اشتباه می‌کند؛ متن‌های مهم را بررسی کنید.
 
 کلید **Live convert** هر بار که برنامه شروع می‌شود روشن است. اگر خاموشش کنید،
 تبدیل فقط با زدن **Convert** انجام می‌شود.
@@ -281,6 +296,7 @@ setx GOOGLE_SPEECH_KEY "another-key"
 | `data/settings.json` | کلید میان‌بر، کپی خودکار و اندازهٔ پنجره |
 | `data/speech_key.txt` | اختیاری: جایگزین کلید داخلی سرویس رایگان |
 | `data/google_cloud_key.txt` | اختیاری: کلید Google Cloud خودتان |
+| `data/translate_online.json` | اختیاری: سرویس ترجمهٔ آنلاین و کلید آن |
 | `data/finglish_launch.log` | گزارش راه‌اندازی و میکروفون برای عیب‌یابی |
 
 <a id="how-it-works"></a>
@@ -307,6 +323,8 @@ Pinglish/
 ├── main.py                    # Flet UI, tray icon, hotkeys, mic wiring
 ├── converter.py               # Pinglish ⇄ Persian conversion and punctuation
 ├── paths.py                   # Where resources and user files live
+├── translator.py              # Offline English ⇄ Persian translation (NumPy)
+├── translate_online.py        # Optional Google / Microsoft translation
 ├── speech_fa.py               # Microphone capture and Persian speech recognition
 ├── community_patches.py       # Hand-curated spellings merged at runtime
 ├── data/
@@ -315,7 +333,8 @@ Pinglish/
 ├── assets/                    # Icons and the Vazirmatn font
 ├── docs/screenshots/          # Images used in the README
 ├── scripts/
-│   └── build_community_dict.py
+│   ├── build_community_dict.py
+│   └── get_models.py          # Downloads the translation models
 ├── launch-hidden.vbs          # Console-free launcher
 ├── create-desktop-shortcut.ps1
 ├── run.bat / run.ps1          # Launchers with a console, for debugging
@@ -346,12 +365,12 @@ python scripts/build_community_dict.py
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pyinstaller
-.\installer\build.ps1 -Version 1.06
+.\installer\build.ps1 -Version 1.07
 ```
 
 این دستور `dist\Pinglish\Pinglish.exe` را می‌سازد (با PyInstaller؛ برنامهٔ پنجرهٔ
 Flet داخل آن است، پس هنگام اجرا چیزی دانلود نمی‌شود) و نصب‌کنندهٔ
-`dist\Pinglish-Setup-1.06.exe` را. نصب‌کننده را همراه با چک‌سام SHA-256 آن، که
+`dist\Pinglish-Setup-1.07.exe` را. نصب‌کننده را همراه با چک‌سام SHA-256 آن، که
 اسکریپت نمایش می‌دهد، در یک Release گیت‌هاب بارگذاری کنید.
 
 <a id="troubleshooting"></a>
@@ -370,7 +389,9 @@ Flet داخل آن است، پس هنگام اجرا چیزی دانلود نم�
 <a id="privacy"></a>
 ## حریم خصوصی
 
-- تبدیل متن کاملاً روی کامپیوتر شما انجام می‌شود.
+- تبدیل متن و ترجمهٔ آفلاین کاملاً روی کامپیوتر شما انجام می‌شود.
+- فقط اگر برای کادر انگلیسی Google یا Microsoft را انتخاب کنید، متن آن کادر به همان
+  سرویس فرستاده می‌شود. دکمهٔ Google Translate مرورگر را با متن شما باز می‌کند.
 - وقتی از میکروفون استفاده می‌کنید، صدای شما برای تشخیص به سرویس گفتار Google
   فرستاده می‌شود. وقتی میکروفون خاموش است چیزی فرستاده نمی‌شود.
 - نصب‌کننده این را نشان می‌دهد و اجازه می‌دهد تشخیص گفتار را خاموش کنید.
@@ -400,8 +421,8 @@ Flet داخل آن است، پس هنگام اجرا چیزی دانلود نم�
 - مشارکت‌کنندگان و بازبینان (Committers and reviewers): [MindDriverTUWIEN](https://github.com/MindDriverTUWIEN)
 - تأییدکنندگان (Approvers): [MindDriverTUWIEN](https://github.com/MindDriverTUWIEN)
 - حریم خصوصی: این برنامه هیچ اطلاعاتی به سیستم‌های دیگر نمی‌فرستد، مگر وقتی کاربر
-  دکمهٔ میکروفون را بزند؛ در آن صورت گفتار ضبط‌شده برای تشخیص به Google فرستاده
-  می‌شود، همان‌طور که در [سیاست حفظ حریم خصوصی](PRIVACY.md) آمده است. تشخیص گفتار
+  دکمهٔ میکروفون را بزند (گفتار ضبط‌شده برای تشخیص به Google فرستاده می‌شود)، سرویس
+  ترجمهٔ آنلاین را انتخاب کند یا Google Translate را باز کند، همان‌طور که در [سیاست حفظ حریم خصوصی](PRIVACY.md) آمده است. تشخیص گفتار
   را می‌توان هنگام نصب خاموش کرد.
 
 جزئیات: [docs/code-signing.md](docs/code-signing.md).
@@ -418,6 +439,8 @@ Flet داخل آن است، پس هنگام اجرا چیزی دانلود نم�
 - موتور تبدیل و فهرست پایهٔ واژه‌ها:
   [elektito/finglish](https://github.com/elektito/finglish) (MIT)
 - رابط کاربری: [Flet](https://flet.dev/)
+- مدل‌های ترجمه: [Firefox Translations](https://github.com/mozilla/translations)
+  (Mozilla Public License 2.0)، [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 - قلم: [Vazirmatn](https://github.com/rastikerdar/vazirmatn)
   (SIL Open Font License، فایل `assets/fonts/OFL.txt` را ببینید)
 - صدا: [python-sounddevice](https://github.com/spatialaudio/python-sounddevice)
