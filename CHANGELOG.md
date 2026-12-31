@@ -5,7 +5,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-## [1.08] - Not released yet
+## [1.08] - 2026-12-31
 
 ### Added
 - English text is also written as Pinglish in Pinglish Input, so people see how to
