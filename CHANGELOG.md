@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Text in double quotes stays in English: `man az "Agents" estefade mikonam`
+  becomes `من از "Agents" استفاده می‌کنم`. It works for one or several words,
+  with straight or curly quotes, and already while the closing quote is missing.
 - German README (`README.de.md`), linked from the English and Persian READMEs.
 
 ### Changed

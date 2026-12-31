@@ -43,11 +43,8 @@ from PIL import Image, ImageDraw
 
 # Local clean converter (no prints)
 from paths import FLET_CLIENT_DIR, FROZEN, PACKAGED, PACKAGED_APP_ID, RES_DIR, USER_DIR, speech_enabled
-from converter import apply_user_correction, convert, convert_word, persian_punctuation, to_finglish
+from converter import apply_user_correction, convert, convert_word, persian_punctuation, to_finglish, tokenize
 from speech_fa import SpeechError, listen_persian, probe_microphone
-
-# Latin Finglish tokens only (must match converter tokenization)
-_WORD_RE = re.compile(r"([A-Za-z']+)([^A-Za-z']*)")
 
 # ----------------------------- Windows native helpers (to force window hide like in Qt apps) -----------------------------
 def _hide_window_native(title: str):
@@ -322,11 +319,6 @@ C_CHIP_ACTIVE = ft.Colors.AMBER_50
 C_CHIP_BORDER_ACTIVE = ft.Colors.AMBER_300
 
 
-def _tokenize_phrase(phrase: str) -> List[Tuple[str, str]]:
-    """Split phrase into (word, trailing_punctuation) tokens — same rules as converter."""
-    return [(m.group(1), m.group(2)) for m in _WORD_RE.finditer(phrase)]
-
-
 def _build_word_slots(
     phrase: str,
     cutoff: int = 5,
@@ -342,7 +334,18 @@ def _build_word_slots(
                 prev_by_token[slot["token"].lower()] = alts[idx][0]
 
     slots = []
-    for token, punct in _tokenize_phrase(phrase):
+    for token, punct, quoted in tokenize(phrase):
+        if quoted:  # "Agents" stays exactly as typed
+            slots.append(
+                {
+                    "token": token,
+                    "punct": punct,
+                    "alternatives": [(token, 1.0)],
+                    "selected_idx": 0,
+                    "quoted": True,
+                }
+            )
+            continue
         alternatives = convert_word(token, cutoff=cutoff)
         if not alternatives:
             alternatives = [(token, 0.0)]
@@ -437,6 +440,8 @@ def _slots_from_dictation(text: str) -> List[Dict]:
     _show_live_persian attaches it to the last word already written. As a word
     of its own it stayed an English "?"; as punctuation it is shown as ؟.
     """
+    # Quotes in Pinglish Input mean "keep in English", so heard ones are left out.
+    text = re.sub(r'[«»"“”„]', "", text or "")
     parts = [part for part in _apply_spoken_commands(text).split() if part]
     slots = []
     lead = ""
@@ -449,7 +454,7 @@ def _slots_from_dictation(text: str) -> List[Dict]:
                 lead += mark
             continue
         latin = to_finglish(part)
-        tokens = _tokenize_phrase(latin)
+        tokens = tokenize(latin)
         persian = _TRAILING_PUNCT.sub("", part) or part
         if len(tokens) == 1 and latin.startswith(tokens[0][0]):
             token, punct = tokens[0][0], tokens[0][1].strip()
@@ -816,7 +821,9 @@ def main(page: ft.Page):
             word = _slot_persian(slot)
             n = len(slot.get("alternatives") or [])
             status_text.value = (
-                f"Selected «{word}» — pick the correct spelling in Suggested Alternatives (dropdown)"
+                f"{word} stays in English because it is in quotes"
+                if slot.get("quoted")
+                else f"Selected «{word}» — pick the correct spelling in Suggested Alternatives (dropdown)"
                 if n > 1
                 else f"Selected «{word}» — only one spelling available"
             )
@@ -870,7 +877,11 @@ def main(page: ft.Page):
                     ),
                     on_click=make_word_click_handler(idx),
                     ink=True,
-                    tooltip=f"Click to correct this word ({slot['token']})",
+                    tooltip=(
+                        "In quotes: stays in English"
+                        if slot.get("quoted")
+                        else f"Click to correct this word ({slot['token']})"
+                    ),
                 )
             )
             # Keep punctuation / spacing after the word for natural reading
@@ -889,7 +900,7 @@ def main(page: ft.Page):
         persian_sentence_row.controls.clear()
         persian_sentence_row.controls.extend(words)
 
-        n_words = len(word_slots)
+        n_words = sum(len(_slot_persian(slot).split()) or 1 for slot in word_slots)
         target_h = _estimate_persian_output_height(n_words)
         needs_scroll = target_h >= PERSIAN_OUTPUT_MAX_H and n_words > 20
 
@@ -969,6 +980,8 @@ def main(page: ft.Page):
         if selected_slot_index is None or selected_slot_index >= len(word_slots):
             return
         slot = word_slots[selected_slot_index]
+        if slot.get("quoted"):
+            return
         alts = list(slot.get("alternatives") or [])
         if alt_index < 0 or alt_index >= len(alts):
             return

@@ -81,6 +81,9 @@ for details.
   spellings and pick the right one. Your choice is remembered from then on.
 - **Persian punctuation.** `?` `,` `;` become `؟` `،` `؛` in the Persian text,
   while numbers such as `1,000` keep their comma.
+- **English in quotes stays English.** Put a term in double quotes and it is
+  left as typed: `man az "Agents" estefade mikonam` becomes
+  `من از "Agents" استفاده می‌کنم`.
 - **Speech to text (fa-IR).** Press the mic and speak Persian. Words appear
   while you talk, and each phrase is replaced by the recognizer's final result.
   - Your speech is also written into Pinglish Input as Pinglish

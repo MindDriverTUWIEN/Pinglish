@@ -86,6 +86,9 @@ Python oder andere Software wird nicht benötigt. Einzelheiten unter
   dann gespeichert.
 - **Persische Satzzeichen.** Aus `?` `,` `;` werden im persischen Text `؟` `،` `؛`;
   Zahlen wie `1,000` behalten ihr Komma.
+- **Englisch in Anführungszeichen bleibt Englisch.** Ein Begriff in doppelten
+  Anführungszeichen bleibt wie getippt: Aus `man az "Agents" estefade mikonam`
+  wird `من از "Agents" استفاده می‌کنم`.
 - **Sprache zu Text (fa-IR).** Mikrofon drücken und Persisch sprechen. Die
   Wörter erscheinen schon während des Sprechens, und jede Phrase wird durch das
   endgültige Ergebnis der Spracherkennung ersetzt.
