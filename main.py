@@ -44,7 +44,7 @@ from PIL import Image, ImageDraw
 
 # Local clean converter (no prints)
 from paths import FLET_CLIENT_DIR, FROZEN, PACKAGED, PACKAGED_APP_ID, RES_DIR, USER_DIR, speech_enabled
-from converter import apply_user_correction, convert, convert_word, persian_punctuation, split_quoted, sentence_to_pinglish, to_finglish, tokenize
+from converter import apply_user_correction, convert, convert_word, english_terms, persian_punctuation, split_quoted, sentence_to_pinglish, to_finglish, tokenize
 from speech_fa import SpeechError, listen_persian, probe_microphone
 import translate_online
 import translator
@@ -323,6 +323,7 @@ C_CHIP_BORDER_ACTIVE = ft.Colors.AMBER_300
 
 
 PINGLISH_NOTE = "Type or paste Latin-script Persian"
+ENGLISH_NOTE = "Translated into Persian and Pinglish"
 
 
 def _build_word_slots(
@@ -482,7 +483,7 @@ def _slots_from_dictation(text: str) -> List[Dict]:
     """
     # Quotes in Pinglish Input mean "keep in English", so heard ones are left out.
     text = re.sub(r'[«»"“”„]', "", text or "")
-    parts = [part for part in _apply_spoken_commands(text).split() if part]
+    parts = [part for part in english_terms(_apply_spoken_commands(text)).split() if part]
     slots = []
     lead = ""
     for part in parts:
@@ -722,7 +723,7 @@ def main(page: ft.Page):
     pinglish_slots: List[Dict] = []  # kept while the English box is in use
     english_job = 0     # number of the newest English → Persian request
     meaning_job = 0     # number of the newest Persian → English request
-    meaning_for = ""    # Persian text the English line belongs to
+    meaning_for: Optional[str] = ""  # Persian text the English meaning belongs to
     online = translate_online.load_config()
 
     # ---------------- UI Components ----------------
@@ -746,6 +747,7 @@ def main(page: ft.Page):
     )
     page.input_field = input_field
 
+    english_note = ft.Text(ENGLISH_NOTE, size=10, color=C_MUTED)
     english_field = ft.TextField(
         hint_text="Type English here…  e.g. How are you today?",
         multiline=True,
@@ -757,24 +759,6 @@ def main(page: ft.Page):
         content_padding=ft.Padding(left=4, right=4, top=4, bottom=4),
         cursor_color=C_PRIMARY,
         selection_color=ft.Colors.with_opacity(0.18, C_PRIMARY),
-    )
-
-    # Under Persian Output: what the Pinglish or spoken text means in English.
-    meaning_text = ft.Text(
-        "", size=14, color=ft.Colors.BLUE_GREY_800, selectable=True,
-    )
-    meaning_row = ft.Row(
-        [
-            ft.Text("English", size=11, color=C_PRIMARY_DARK, weight=ft.FontWeight.W_700),
-            ft.Column([meaning_text], scroll=ft.ScrollMode.AUTO, expand=True, alignment=ft.MainAxisAlignment.CENTER),
-            ft.IconButton(
-                icon=ft.Icons.CONTENT_COPY, icon_size=16, icon_color=C_PRIMARY,
-                tooltip="Copy the English text", on_click=lambda e: on_copy_meaning(e),
-            ),
-        ],
-        spacing=10,
-        vertical_alignment=ft.CrossAxisAlignment.CENTER,
-        visible=False,
     )
 
     # --- MIDDLE: Suggested Alternatives (NO alternatives live here until a click) ---
@@ -1068,11 +1052,11 @@ def main(page: ft.Page):
     def set_source(new: str):
         """Switch between the Pinglish and the English box.
 
-        English text is also shown as Pinglish. The other way round, the English
-        box turns pale, because its text no longer belongs to the Persian.
+        The box in use fills the other one: English text is shown as Pinglish, and
+        typed or spoken Persian is shown in English.
         """
         nonlocal source, word_slots, pinglish_slots, selected_slot_index
-        nonlocal draft_len, draft_input, english_job
+        nonlocal draft_len, draft_input, english_job, meaning_job, meaning_for
         if new == source:
             return
         pinglish_note.value = PINGLISH_NOTE if new == "pinglish" else "How to write your English text in Pinglish"
@@ -1086,7 +1070,9 @@ def main(page: ft.Page):
         draft_len = 0
         draft_input = ""
         english_job += 1  # an answer still on its way is no longer wanted
-        english_side.opacity = 1.0 if new == "english" else 0.45
+        meaning_job += 1
+        meaning_for = None
+        english_note.value = ENGLISH_NOTE
 
     def on_english_change(value: str):
         set_source("english")
@@ -1171,26 +1157,23 @@ def main(page: ft.Page):
         _in_background((0.25 if service == translate_online.OFFLINE else 0.9) if wait else 0, work)
 
     def update_meaning():
-        """English line for Pinglish and spoken text. Always made on this PC."""
+        """Pinglish and spoken text → its English meaning in the English box. Always made on this PC."""
         nonlocal meaning_job, meaning_for
-        persian = current_persian if source == "pinglish" else ""
-        if persian == meaning_for:
+        if source != "pinglish" or current_persian == meaning_for:
             return
-        meaning_for = persian
+        persian = meaning_for = current_persian
         meaning_job += 1
         job = meaning_job
         if not persian.strip() or not translator.available("fa", "en"):
-            meaning_text.value = ""
-            meaning_row.visible = False
+            english_field.value = ""
+            english_note.value = ENGLISH_NOTE
             return
 
         def show(english: str):
             if job != meaning_job:
                 return
-            meaning_text.value = english
-            meaning_row.visible = bool(english.strip())
-            lines = sum(1 + len(line) // 130 for line in english.split("\n"))
-            meaning_row.height = 32 if lines == 1 else min(lines, 4) * 21 + 4  # more lines scroll
+            english_field.value = english
+            english_note.value = "What your Persian text means, translated on this PC"
             page.update()
 
         def work():
@@ -1199,15 +1182,15 @@ def main(page: ft.Page):
             try:
                 english = translator.translate(persian, "fa", "en")
             except Exception as ex:
-                _log_launch(f"English line failed: {type(ex).__name__}: {ex}")
+                _log_launch(f"English meaning failed: {type(ex).__name__}: {ex}")
                 english = ""
             _on_ui(show, english)
 
         _in_background(0.3, work)
 
-    def on_copy_meaning(_):
-        if meaning_text.value:
-            pyperclip.copy(meaning_text.value)
+    def on_copy_english(_):
+        if (english_field.value or "").strip():
+            pyperclip.copy(english_field.value)
             status_text.value = "English text copied to clipboard"
             page.update()
 
@@ -1651,7 +1634,6 @@ def main(page: ft.Page):
         set_source("pinglish")
         input_field.value = ""
         english_field.value = ""
-        english_side.opacity = 1.0
         word_slots = []
         current_persian = ""
         selected_slot_index = None
@@ -1865,7 +1847,6 @@ def main(page: ft.Page):
             border=ft.Border.all(1, C_BORDER),
             shadow=ft.BoxShadow(blur_radius=12, color=ft.Colors.with_opacity(0.05, ft.Colors.BLACK), offset=ft.Offset(0, 3)),
             expand=1,
-            animate_opacity=150,
         )
 
     def _small_button(icon, tooltip: str, on_click):
@@ -1888,10 +1869,11 @@ def main(page: ft.Page):
         input_field,
     )
     english_side = _input_side(
-        _section_label(ft.Icons.LANGUAGE, "English Input", "Translated into Persian and Pinglish"),
+        _section_label(ft.Icons.LANGUAGE, "English Input", english_note),
         english_field,
         [
             service_text,
+            _small_button(ft.Icons.CONTENT_COPY, "Copy the English text", on_copy_english),
             _small_button(ft.Icons.TUNE, "Offline or online translation", on_translation_settings),
             _small_button(ft.Icons.OPEN_IN_NEW, "Open in Google Translate (browser)", on_open_google),
         ],
@@ -1952,7 +1934,6 @@ def main(page: ft.Page):
                 ),
                 ft.Divider(height=1, color=C_BORDER),
                 persian_output_host,
-                meaning_row,
             ],
             spacing=10,
             tight=True,

@@ -9,7 +9,7 @@ Pinglish has no accounts, no analytics, no telemetry and no ads.
 - Everything you type and its conversion to Persian. Text conversion runs
   entirely on your PC.
 - Offline translation between English and Persian, which is the default. The
-  English meaning shown under Persian Output is always made on your PC.
+  English meaning of Pinglish or spoken text is always made on your PC.
 - Your spelling corrections, settings and the start-up log, in
   `%LOCALAPPDATA%\Pinglish` (installed) or `data\` (run from source).
 
@@ -65,8 +65,8 @@ Pinglish هیچ حساب کاربری، آمارگیری، داده‌فرستی
 ### چه چیزی روی کامپیوتر شما می‌ماند
 
 - هرچه تایپ می‌کنید و تبدیل آن به فارسی. تبدیل متن کاملاً روی کامپیوتر شما انجام می‌شود.
-- ترجمهٔ آفلاین میان انگلیسی و فارسی، که حالت پیش‌فرض است. معنی انگلیسی زیر
-  Persian Output همیشه روی کامپیوتر شما ساخته می‌شود.
+- ترجمهٔ آفلاین میان انگلیسی و فارسی، که حالت پیش‌فرض است. معنی انگلیسی متن
+  پینگلیش یا گفتار همیشه روی کامپیوتر شما ساخته می‌شود.
 - اصلاح‌های املایی، تنظیمات و گزارش راه‌اندازی، در `%LOCALAPPDATA%\Pinglish`
   (نسخهٔ نصب‌شده) یا `data\` (اجرا از سورس).
 

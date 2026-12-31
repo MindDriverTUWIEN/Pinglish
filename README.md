@@ -91,8 +91,8 @@ for details.
 - **Learn how to write it.** English text also appears as Pinglish in the left-hand
   box: *How was your day?* → `roozat chetor bood?`. A hyphen marks the linking
   *-e* that is spoken but not written in Persian: `doost-e man` (دوست من).
-- **What does it mean?** The English meaning of Pinglish or spoken text appears
-  under Persian Output: `kheili delam barat tang shode` → *I miss you so much*.
+- **What does it mean?** The English box shows the meaning of Pinglish or
+  spoken text: `kheili delam barat tang shode` → *I miss you so much*.
 - **Open in Google Translate.** One click opens the website with your text.
 - **Speech to text (fa-IR).** Press the mic and speak Persian. Words appear
   while you talk, and each phrase is replaced by the recognizer's final result.
@@ -170,12 +170,12 @@ Start the app with one of:
 The window has three sections, top to bottom:
 
 1. **Pinglish Input** and, to its right, **English Input**. The box you typed in
-   last decides what Persian Output shows. English text also fills Pinglish Input;
-   edit it there to continue in Pinglish.
+   last fills the other one, so you always see the sentence in Pinglish, English
+   and Persian. Edit either box to continue there.
 2. **Suggested Alternatives**: empty until you click a word in Persian Output.
    Pick the correct spelling from the dropdown.
 3. **Persian Output**: the converted or translated text, with the mic button in
-   its header and the English meaning below.
+   its header.
 
 To use an online service for the English box, click the sliders icon in its
 header, choose Google or Microsoft and enter your own key. Offline translation is

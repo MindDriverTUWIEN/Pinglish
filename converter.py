@@ -953,3 +953,31 @@ def sentence_to_pinglish(persian: str) -> Tuple[str, dict[str, str]]:
             out.append(sound)
         out.append(marks(part[pos:]))
     return "".join(out), words
+
+
+# Speech recognition writes some English terms in Persian letters and others not
+# (ایجنت, but CRM). These are normally written in English in Persian text too.
+_ENGLISH_TERMS = {
+    "ایجنت": "Agent",
+    "پرامپت": "Prompt",
+    "ورک فلو": "Workflow",
+    "سی آر ام": "CRM",
+    "ای پی آی": "API",
+    "چت جی پی تی": "ChatGPT",
+    "گیت هاب": "GitHub",
+}
+_ENGLISH_TERM = re.compile(
+    r"(?<![\w\u200c])("
+    + "|".join(re.escape(term).replace(r"\ ", r"[ \u200c]?") for term in _ENGLISH_TERMS)
+    + r")([ \u200c]?های?)?(?![\w\u200c])"
+)
+_ENGLISH_BY_LETTERS = {term.replace(" ", ""): english for term, english in _ENGLISH_TERMS.items()}
+
+
+def english_terms(text: str) -> str:
+    """ایجنت → Agent, ایجنت‌ها → Agents."""
+    def write(match: re.Match) -> str:
+        english = _ENGLISH_BY_LETTERS[re.sub("[ \u200c]", "", match[1])]
+        return english + ("s" if match[2] else "")
+
+    return _ENGLISH_TERM.sub(write, text)

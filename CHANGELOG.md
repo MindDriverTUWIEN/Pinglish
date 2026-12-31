@@ -11,8 +11,12 @@ All notable changes to this project are documented here. The format follows
 - English text is also written as Pinglish in Pinglish Input, so people see how to
   type and say the Persian sentence. A hyphen marks the linking -e that Persian
   does not write: `doost-e man`. Typing `-e` or `-ye` works too.
+- Some spoken English terms that speech recognition writes in Persian letters
+  stay in English, such as Agent, Prompt and API.
 
 ### Changed
+- The English meaning of Pinglish and spoken text now appears in the English box,
+  which has its own copy button, instead of under Persian Output.
 - About 5,000 more words convert correctly where the engine gave no real word,
   such as `manba` (منبع) and `biyayand` (بیایند).
 - Spoken words are written with their vowels in Pinglish Input (`mobarak`, not

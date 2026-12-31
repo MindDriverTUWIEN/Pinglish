@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from converter import convert, convert_word, sentence_to_pinglish, to_finglish, tokenize  # noqa: E402
+from converter import convert, convert_word, english_terms, sentence_to_pinglish, to_finglish, tokenize  # noqa: E402
 
 
 def pinglish(text):
@@ -53,6 +53,20 @@ class Pinglish(unittest.TestCase):
 
     def test_spoken_words(self):
         self.assertEqual(to_finglish("مبارک"), "mobarak")
+
+
+class EnglishTerms(unittest.TestCase):
+    def test_heard_terms(self):
+        for heard, shown in {
+            "من یک ایجنت ساختم": "من یک Agent ساختم",
+            "ایجنت‌ها و CRM": "Agents و CRM",
+            "ایجنت های جدید.": "Agents جدید.",
+            "سی آر ام؟": "CRM؟",
+            "ای‌پی‌آی": "API",
+            "سلام، حالت چطوره؟": "سلام، حالت چطوره؟",
+            "ایجنتی": "ایجنتی",
+        }.items():
+            self.assertEqual(english_terms(heard), shown)
 
 
 if __name__ == "__main__":

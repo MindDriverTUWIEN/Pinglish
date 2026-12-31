@@ -97,8 +97,8 @@ Python oder andere Software wird nicht benötigt. Einzelheiten unter
   *How was your day?* → `roozat chetor bood?`. Ein Bindestrich zeigt das
   verbindende *-e*, das man spricht, aber im Persischen nicht schreibt:
   `doost-e man` (دوست من).
-- **Was heißt das?** Unter Persian Output steht die englische Bedeutung von
-  Pinglish oder Gesprochenem: `kheili delam barat tang shode` → *I miss you so much*.
+- **Was heißt das?** Das englische Feld zeigt die Bedeutung von Pinglish
+  oder Gesprochenem: `kheili delam barat tang shode` → *I miss you so much*.
 - **In Google Translate öffnen.** Ein Klick öffnet die Webseite mit dem Text.
 - **Sprache zu Text (fa-IR).** Mikrofon drücken und Persisch sprechen. Die
   Wörter erscheinen schon während des Sprechens, und jede Phrase wird durch das
@@ -187,11 +187,11 @@ Die App mit einer dieser Möglichkeiten starten:
 Das Fenster hat drei Bereiche, von oben nach unten:
 
 1. **Pinglish Input** und rechts daneben **English Input**. Das zuletzt benutzte
-   Feld bestimmt, was Persian Output zeigt; das andere wird blass.
+   Feld füllt das andere, so sieht man den Satz immer in Pinglish, Englisch und Persisch.
 2. **Suggested Alternatives**: leer, bis man ein Wort in Persian Output anklickt.
    Dann die richtige Schreibweise aus der Liste wählen.
 3. **Persian Output**: der umgewandelte oder übersetzte Text, mit dem
-   Mikrofon-Knopf in der Kopfzeile und der englischen Bedeutung darunter.
+   Mikrofon-Knopf in der Kopfzeile.
 
 Für einen Online-Dienst im englischen Feld auf das Regler-Symbol in dessen
 Kopfzeile klicken, Google oder Microsoft wählen und den eigenen Schlüssel
