@@ -5,6 +5,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.09] - 2026-12-31
+
+### Added
+- Light and dark mode. The window follows the Windows setting, also while it is open.
+- The window can be made as small as 360 × 480. The boxes then stand one below the
+  other, buttons become icons and the content scrolls.
+
+### Changed
+- New design with calmer colours, larger small texts and shorter hints. Suggested
+  Alternatives is now next to Persian Output.
+- Text sizes stay between a smallest and a largest value, and the content has a
+  largest width (about 70 characters per line in the text boxes), so nothing gets
+  huge on a large monitor.
+- The window opens in the size you used last and never larger than the screen.
+
 ## [1.08] - 2026-12-31
 
 ### Added

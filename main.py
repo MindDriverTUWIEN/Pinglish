@@ -43,6 +43,7 @@ import pystray
 from PIL import Image, ImageDraw
 
 # Local clean converter (no prints)
+import look
 from sentences import PAUSE, punctuate
 from paths import FLET_CLIENT_DIR, FROZEN, PACKAGED, PACKAGED_APP_ID, RES_DIR, USER_DIR, speech_enabled
 from converter import apply_user_correction, convert, convert_word, english_terms, persian_punctuation, split_quoted, sentence_to_pinglish, to_finglish, tokenize
@@ -295,7 +296,7 @@ def _schedule_native_window_icon():
 
 # ----------------------------- Constants & Paths -----------------------------
 APP_NAME = "Pinglish"
-APP_VERSION = "1.08"
+APP_VERSION = "1.09"
 APP_DIR = RES_DIR      # read-only resources (assets/, launcher)
 DATA_DIR = USER_DIR    # settings, log: data/ from source, %LOCALAPPDATA%\Pinglish installed
 if FROZEN and FLET_CLIENT_DIR.is_dir():
@@ -308,23 +309,24 @@ DEFAULT_HOTKEY = "ctrl+d"
 
 # Vazirmatn is the Persian face used in Google Docs. The file is in assets/fonts.
 PERSIAN_FONT = "Vazirmatn"
-LATIN_FONT = "Consolas"   # or "Segoe UI"
+LATIN_FONT = look.UI_FONT
 
-# UI palette
-C_PRIMARY = ft.Colors.INDIGO_600
-C_PRIMARY_DARK = ft.Colors.INDIGO_800
-C_PRIMARY_LIGHT = ft.Colors.INDIGO_50
-C_ACCENT = ft.Colors.TEAL_600
-C_SURFACE = ft.Colors.BLUE_GREY_50
-C_CARD = ft.Colors.WHITE
-C_MUTED = ft.Colors.BLUE_GREY_600
-C_BORDER = ft.Colors.BLUE_GREY_200
-C_CHIP_ACTIVE = ft.Colors.AMBER_50
-C_CHIP_BORDER_ACTIVE = ft.Colors.AMBER_300
+# UI palette: roles from look.py, so light and dark follow Windows
+C_PRIMARY = ft.Colors.PRIMARY
+C_PRIMARY_LIGHT = ft.Colors.PRIMARY_CONTAINER
+C_ON_PRIMARY_LIGHT = ft.Colors.ON_PRIMARY_CONTAINER
+C_ACCENT = ft.Colors.SECONDARY
+C_CARD = ft.Colors.SURFACE_CONTAINER
+C_FIELD = ft.Colors.SURFACE_CONTAINER_LOW
+C_TEXT = ft.Colors.ON_SURFACE
+C_MUTED = ft.Colors.ON_SURFACE_VARIANT
+C_BORDER = ft.Colors.OUTLINE_VARIANT
+C_CHIP_ACTIVE = ft.Colors.TERTIARY_CONTAINER
+C_CHIP_BORDER_ACTIVE = ft.Colors.TERTIARY
 
 
-PINGLISH_NOTE = "Type or paste Latin-script Persian"
-ENGLISH_NOTE = "Translated into Persian and Pinglish"
+PINGLISH_NOTE = "Persian in Latin letters"
+ENGLISH_NOTE = "Shown in Persian and Pinglish"
 
 
 def _build_word_slots(
@@ -543,8 +545,8 @@ class Settings:
     hotkey: str = DEFAULT_HOTKEY
     live_conversion: bool = True
     auto_copy_on_convert: bool = False
-    window_width: int = 1280
-    window_height: int = 920
+    window_width: int = look.START_WINDOW[0]
+    window_height: int = look.START_WINDOW[1]
 
     def save(self):
         try:
@@ -562,7 +564,7 @@ class Settings:
             except Exception:
                 pass
         # A size saved while the window was hidden (e.g. 160 x 28) is not real.
-        if settings.window_width < 1100 or settings.window_height < 860:
+        if settings.window_width < look.MIN_WINDOW[0] or settings.window_height < look.MIN_WINDOW[1]:
             settings.window_width, settings.window_height = cls().window_width, cls().window_height
         # Live convert is the app's main job, so every launch starts with it on.
         # Switching it off lasts until the app restarts.
@@ -663,44 +665,28 @@ def main(page: ft.Page):
     if settings.hotkey != "ctrl+d":
         settings.hotkey = "ctrl+d"
 
-    # Large enough to fully show Input + Suggested Alternatives + Persian Output
-    settings.window_width = 1280
-    settings.window_height = 920
+    # The size from last time, but never larger than this screen.
+    window_width, window_height = look.window_size((settings.window_width, settings.window_height))
     settings.save()
 
     page.title = f"{APP_NAME} — Offline Pinglish to Persian"
     page.window.title_bar_hidden = False
-    page.window.width = settings.window_width
-    page.window.height = settings.window_height
-    page.window.min_width = 1100
-    page.window.min_height = 860
+    page.window.width = window_width
+    page.window.height = window_height
+    page.window.min_width = look.MIN_WINDOW[0]
+    page.window.min_height = look.MIN_WINDOW[1]
     page.window.skip_task_bar = False
     page.window.minimized = False
     page.window.visible = True
     page.window.prevent_close = True
-    page.theme_mode = ft.ThemeMode.LIGHT
+    page.theme_mode = ft.ThemeMode.SYSTEM
     page.padding = 0
-    page.bgcolor = C_SURFACE
     # Path is relative to assets_dir. One variable file covers regular and bold.
     page.fonts = {PERSIAN_FONT: "/fonts/Vazirmatn-Variable.ttf"}
     _log_launch("Persian font: Vazirmatn")
 
-    page.theme = ft.Theme(
-        color_scheme=ft.ColorScheme(
-            primary=C_PRIMARY,
-            primary_container=C_PRIMARY_LIGHT,
-            secondary=C_ACCENT,
-            surface=C_CARD,
-            on_primary=ft.Colors.WHITE,
-            on_surface=ft.Colors.BLUE_GREY_900,
-            outline=C_BORDER,
-        ),
-        text_theme=ft.TextTheme(
-            body_medium=ft.TextStyle(font_family="Segoe UI", size=14, color=ft.Colors.BLUE_GREY_800),
-            title_medium=ft.TextStyle(font_family="Segoe UI", size=17, weight=ft.FontWeight.W_600, color=C_PRIMARY_DARK),
-            label_small=ft.TextStyle(font_family="Segoe UI", size=11, color=C_MUTED),
-        ),
-    )
+    page.theme = look.theme(look.LIGHT)
+    page.dark_theme = look.theme(look.DARK)
     _log_launch("Basic window properties set")
     print("DEBUG: Window properties set.")
 
@@ -728,63 +714,69 @@ def main(page: ft.Page):
     online = translate_online.load_config()
 
     # ---------------- UI Components ----------------
-    # Layout (always, top → bottom):
-    #   1) Pinglish Input | English Input  (side by side)
-    #   2) Suggested Alternatives  (empty until a Persian word is clicked)
-    #   3) Persian Output          (converted sentence only — click a word to correct it)
-    pinglish_note = ft.Text(PINGLISH_NOTE, size=10, color=C_MUTED)
+    # Wide window:   Pinglish Input | English Input
+    #                Persian Output | Suggested Alternatives
+    # Narrow window: the same four cards, one below the other
+    text_sizes: Dict[str, int] = {name: look.fluid(name, page.width or 1280) for name in look.SIZES}
+    sized: List[Tuple[object, str]] = []  # controls whose text follows the window width
+
+    def label(value: str, name: str = "body", **more) -> ft.Text:
+        text = ft.Text(value, size=text_sizes[name], **more)
+        sized.append((text, name))
+        return text
+
+    pinglish_note = label(PINGLISH_NOTE, "small", color=C_MUTED, no_wrap=True, overflow=ft.TextOverflow.ELLIPSIS)
     input_field = ft.TextField(
-        hint_text="Type Pinglish here…  e.g. salam chetori khoshahvalid?",
+        hint_text="Type Pinglish, e.g. salam chetori?",
         multiline=True,
         min_lines=5,
         max_lines=8,
-        text_style=ft.TextStyle(font_family=LATIN_FONT, size=15, color=ft.Colors.BLUE_GREY_800),
+        text_size=text_sizes["input"],
+        text_style=ft.TextStyle(font_family=LATIN_FONT, color=C_TEXT, height=1.5),
+        hint_style=ft.TextStyle(color=C_MUTED),
         on_change=lambda e: on_input_change(e.control.value),
         autofocus=True,
         border=ft.InputBorder.NONE,
-        content_padding=ft.Padding(left=4, right=4, top=4, bottom=4),
+        content_padding=ft.Padding(left=0, right=0, top=0, bottom=0),
         cursor_color=C_PRIMARY,
         selection_color=ft.Colors.with_opacity(0.18, C_PRIMARY),
     )
     page.input_field = input_field
 
-    english_note = ft.Text(ENGLISH_NOTE, size=10, color=C_MUTED)
+    english_note = label(ENGLISH_NOTE, "small", color=C_MUTED, no_wrap=True, overflow=ft.TextOverflow.ELLIPSIS)
     english_field = ft.TextField(
-        hint_text="Type English here…  e.g. How are you today?",
+        hint_text="Type English, e.g. How are you today?",
         multiline=True,
         min_lines=5,
         max_lines=8,
-        text_style=ft.TextStyle(font_family=LATIN_FONT, size=15, color=ft.Colors.BLUE_GREY_800),
+        text_size=text_sizes["input"],
+        text_style=ft.TextStyle(font_family=LATIN_FONT, color=C_TEXT, height=1.5),
+        hint_style=ft.TextStyle(color=C_MUTED),
         on_change=lambda e: on_english_change(e.control.value),
         border=ft.InputBorder.NONE,
-        content_padding=ft.Padding(left=4, right=4, top=4, bottom=4),
+        content_padding=ft.Padding(left=0, right=0, top=0, bottom=0),
         cursor_color=C_PRIMARY,
         selection_color=ft.Colors.with_opacity(0.18, C_PRIMARY),
     )
 
     # --- MIDDLE: Suggested Alternatives (NO alternatives live here until a click) ---
-    sa_hint = ft.Text(
-        "Click any word in Persian Output below. Only that word will appear here with a dropdown.",
-        size=14,
-        color=C_MUTED,
-        italic=True,
-    )
-    sa_finglish = ft.Text("", size=14, font_family=LATIN_FONT, color=C_PRIMARY_DARK, weight=ft.FontWeight.W_700)
-    sa_arrow = ft.Text("→", size=16, color=C_MUTED, visible=False)
-    sa_current = ft.Text("", size=22, font_family=PERSIAN_FONT, color=ft.Colors.BLUE_GREY_900, weight=ft.FontWeight.W_700, rtl=True)
+    sa_hint = label("Click a word in Persian Output to see its other spellings here.", color=C_MUTED)
+    sa_finglish = label("", "input", style=ft.TextStyle(font_family_fallback=[PERSIAN_FONT]), font_family=LATIN_FONT, color=C_ON_PRIMARY_LIGHT, weight=ft.FontWeight.W_600)
+    sa_arrow = ft.Icon(ft.Icons.ARROW_FORWARD, size=18, color=C_MUTED, visible=False)
+    sa_current = label("", "persian", font_family=PERSIAN_FONT, color=C_TEXT, weight=ft.FontWeight.W_700, rtl=True)
 
     sa_dropdown = ft.Dropdown(
         label="Choose correct spelling",
         hint_text="Open and pick the correct Persian word",
         options=[],
-        width=380,
+        expand=True,
         text_size=18,
-        text_style=ft.TextStyle(font_family=PERSIAN_FONT, size=18),
-        border_color=C_PRIMARY,
+        text_style=ft.TextStyle(font_family=PERSIAN_FONT, size=18, color=C_TEXT),
+        border_color=ft.Colors.OUTLINE,
         focused_border_color=C_PRIMARY,
         border_radius=10,
         filled=True,
-        fill_color=ft.Colors.WHITE,
+        fill_color=C_FIELD,
         visible=False,
         on_select=lambda e: on_alt_dropdown_select(e),
     )
@@ -797,68 +789,65 @@ def main(page: ft.Page):
         style=ft.ButtonStyle(color=C_MUTED),
     )
 
-    sa_active_row = ft.Row(
+    sa_active_row = ft.Column(
         [
-            ft.Container(
-                content=sa_finglish,
-                padding=ft.Padding(left=12, right=12, top=8, bottom=8),
-                bgcolor=C_PRIMARY_LIGHT,
-                border_radius=8,
-                visible=False,
-                data="sa_finglish_box",
+            ft.Row(
+                [
+                    ft.Container(
+                        content=sa_finglish,
+                        padding=ft.Padding(left=12, right=12, top=6, bottom=6),
+                        bgcolor=C_PRIMARY_LIGHT,
+                        border_radius=8,
+                        visible=False,
+                        data="sa_finglish_box",
+                    ),
+                    sa_arrow,
+                    sa_current,
+                ],
+                spacing=12,
+                wrap=True,
+                run_spacing=8,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
             ),
-            sa_arrow,
-            sa_current,
-            sa_dropdown,
+            ft.Row([sa_dropdown]),
             sa_clear_btn,
         ],
-        spacing=14,
-        vertical_alignment=ft.CrossAxisAlignment.CENTER,
-        wrap=True,
-        run_spacing=10,
+        spacing=12,
+        tight=True,
         visible=False,
     )
     # Keep a direct ref to the finglish chip container for visibility
-    sa_finglish_box = sa_active_row.controls[0]
+    sa_finglish_box = sa_active_row.controls[0].controls[0]
 
     # --- BOTTOM: Persian Output — converted words only (clickable sentence) ---
-    persian_empty = ft.Text(
-        "Converted Persian appears here…",
-        size=18,
-        color=C_MUTED,
-        italic=True,
-        font_family=PERSIAN_FONT,
-        text_align=ft.TextAlign.RIGHT,
-        rtl=True,
-    )
+    persian_empty = label("Your Persian text appears here", "input", color=C_MUTED)
 
     # Sentence is a row of clickable words that LOOK like normal text (not suggestion chips)
     persian_sentence_row = ft.Row(
         controls=[],
         wrap=True,
         spacing=2,
-        run_spacing=10,
+        run_spacing=6,
         rtl=True,
         alignment=ft.MainAxisAlignment.START,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
     )
 
-    # Height is updated in render_persian_output() as the sentence grows
-    PERSIAN_OUTPUT_MIN_H = 72
-    PERSIAN_OUTPUT_MAX_H = 520  # beyond this, the area scrolls instead of growing forever
-
-    persian_output_host = ft.Container(
-        content=persian_empty,
-        padding=ft.Padding(left=20, right=20, top=16, bottom=16),
-        bgcolor=ft.Colors.BLUE_GREY_50,
+    # Grows with the sentence. The whole page scrolls when it gets long.
+    persian_output_host = ft.Container(content=persian_empty, expand=True)
+    output_height = ft.Container(width=0)  # an empty strip that keeps a smallest height
+    persian_output_box = ft.Container(
+        content=ft.Row(
+            [output_height, persian_output_host],
+            spacing=0,
+            vertical_alignment=ft.CrossAxisAlignment.START,
+        ),
+        padding=ft.Padding(left=16, right=16, top=14, bottom=14),
+        bgcolor=C_FIELD,
         border_radius=12,
-        border=ft.Border.all(1, C_BORDER),
-        alignment=ft.Alignment.TOP_RIGHT,
-        height=PERSIAN_OUTPUT_MIN_H,
-        animate_size=ft.Animation(180, ft.AnimationCurve.EASE_OUT),
     )
 
-    status_text = ft.Text("Ready — type Pinglish or paste from clipboard", size=12, color=C_MUTED)
+    status_text = label("Ready. Type, paste or speak.", "small", style=ft.TextStyle(font_family_fallback=[PERSIAN_FONT]), color=C_MUTED, no_wrap=True, overflow=ft.TextOverflow.ELLIPSIS, expand=True)
 
     # ---------------- Core Logic ----------------
     def sync_output_from_slots():
@@ -897,25 +886,13 @@ def main(page: ft.Page):
 
         return handler
 
-    def _estimate_persian_output_height(n_words: int) -> int:
-        """Grow the output box with content; cap + scroll for very long text."""
-        if n_words <= 0:
-            return PERSIAN_OUTPUT_MIN_H
-        # ~10–12 Persian words per line at this font size in a ~1200px-wide pane
-        words_per_line = 10
-        lines = max(1, (n_words + words_per_line - 1) // words_per_line)
-        line_h = 40  # font ~22 + padding + run_spacing
-        pad = 36
-        return max(PERSIAN_OUTPUT_MIN_H, min(pad + lines * line_h, PERSIAN_OUTPUT_MAX_H))
-
     def render_persian_output():
         """Persian Output = converted sentence only (clickable words, not suggestion chips)."""
         sync_output_from_slots()
-        out_font = 22  # slightly smaller than before (was 28)
+        out_font = text_sizes["persian"]
 
         if not word_slots:
             persian_output_host.content = persian_empty
-            persian_output_host.height = PERSIAN_OUTPUT_MIN_H
             return
 
         words = []
@@ -931,7 +908,7 @@ def main(page: ft.Page):
                         persian_word,
                         size=out_font,
                         font_family=PERSIAN_FONT,
-                        color=C_PRIMARY_DARK if is_selected else ft.Colors.BLUE_GREY_900,
+                        color=ft.Colors.ON_TERTIARY_CONTAINER if is_selected else C_TEXT,
                         weight=ft.FontWeight.W_700 if is_selected else ft.FontWeight.W_500,
                     ),
                     padding=ft.Padding(left=4, right=4, top=2, bottom=2),
@@ -959,7 +936,7 @@ def main(page: ft.Page):
                         persian_punctuation(punct) if not punct.isspace() else " ",
                         size=out_font,
                         font_family=PERSIAN_FONT,
-                        color=ft.Colors.BLUE_GREY_900,
+                        color=C_TEXT,
                     )
                 )
             else:
@@ -968,23 +945,7 @@ def main(page: ft.Page):
         persian_sentence_row.controls.clear()
         persian_sentence_row.controls.extend(words)
 
-        n_words = sum(len(_slot_persian(slot).split()) or 1 for slot in word_slots)
-        target_h = _estimate_persian_output_height(n_words)
-        needs_scroll = target_h >= PERSIAN_OUTPUT_MAX_H and n_words > 20
-
-        if needs_scroll:
-            persian_output_host.content = ft.Column(
-                [persian_sentence_row],
-                scroll=ft.ScrollMode.AUTO,
-                tight=True,
-                expand=True,
-            )
-        else:
-            persian_output_host.content = ft.Container(
-                content=persian_sentence_row,
-                alignment=ft.Alignment.TOP_RIGHT,
-            )
-        persian_output_host.height = target_h
+        persian_output_host.content = persian_sentence_row
 
     def render_suggested_alternatives():
         """
@@ -1028,7 +989,10 @@ def main(page: ft.Page):
 
         sa_dropdown.visible = True
         sa_dropdown.options = [
-            ft.DropdownOption(key=str(i), text=p)
+            ft.DropdownOption(
+                key=str(i), text=p,
+                style=ft.ButtonStyle(color=C_TEXT, text_style=ft.TextStyle(font_family=PERSIAN_FONT, size=18)),
+            )
             for i, (p, _s) in enumerate(alts)
         ]
         sa_dropdown.value = str(selected)
@@ -1060,7 +1024,7 @@ def main(page: ft.Page):
         nonlocal draft_len, draft_input, english_job, meaning_job, meaning_for
         if new == source:
             return
-        pinglish_note.value = PINGLISH_NOTE if new == "pinglish" else "How to write your English text in Pinglish"
+        pinglish_note.value = PINGLISH_NOTE if new == "pinglish" else "How to write it in Pinglish"
         if new == "english":
             pinglish_slots = word_slots
             word_slots = []
@@ -1178,7 +1142,7 @@ def main(page: ft.Page):
             if job != meaning_job:
                 return
             english_field.value = english
-            english_note.value = "What your Persian text means, translated on this PC"
+            english_note.value = "What it means in English"
             page.update()
 
         def work():
@@ -1223,12 +1187,13 @@ def main(page: ft.Page):
             ),
         )
         google_key = ft.TextField(
-            label="Google Cloud key", value=online["google_key"], password=True, can_reveal_password=True)
+            label="Google Cloud key", value=online["google_key"], password=True, can_reveal_password=True, border_color=ft.Colors.OUTLINE)
         microsoft_key = ft.TextField(
-            label="Microsoft key", value=online["microsoft_key"], password=True, can_reveal_password=True)
+            label="Microsoft key", value=online["microsoft_key"], password=True, can_reveal_password=True, border_color=ft.Colors.OUTLINE)
         microsoft_region = ft.TextField(
-            label="Microsoft region, e.g. westeurope", value=online["microsoft_region"])
-        problem = ft.Text("", size=12, color=ft.Colors.RED_400)
+            label="Microsoft region, e.g. westeurope", value=online["microsoft_region"],
+            border_color=ft.Colors.OUTLINE)
+        problem = ft.Text("", size=12, color=ft.Colors.ERROR)
 
         def save(_):
             new = {
@@ -1258,6 +1223,7 @@ def main(page: ft.Page):
         page.show_dialog(
             ft.AlertDialog(
                 title=ft.Text("Translate English with", size=18),
+                scrollable=True,
                 content=ft.Column(
                     [
                         choice,
@@ -1274,7 +1240,7 @@ def main(page: ft.Page):
                         problem,
                     ],
                     tight=True,
-                    width=460,
+                    width=min(460, max(240, (page.width or 1280) - 130)),
                     horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                     spacing=10,
                 ),
@@ -1364,9 +1330,9 @@ def main(page: ft.Page):
 
             n_words = len(word_slots)
             status_text.value = (
-                f"Converted ✓  ({n_words} words) — click a wrong word in Persian Output to fix it"
+                f"Converted {n_words} {'word' if n_words == 1 else 'words'}. Click a wrong word in Persian Output to correct it."
                 if from_user
-                else f"Converted ({n_words} words)"
+                else f"Converted {n_words} words"
             )
             page.update()
         except Exception as ex:
@@ -1378,20 +1344,17 @@ def main(page: ft.Page):
                     current_persian or "(empty)",
                     size=22,
                     font_family=PERSIAN_FONT,
-                    color=ft.Colors.BLUE_GREY_900,
+                    color=C_TEXT,
                     text_align=ft.TextAlign.RIGHT,
                     rtl=True,
                     selectable=True,
                 )
-                n = len((text or "").split())
-                persian_output_host.height = _estimate_persian_output_height(n)
             except Exception as ex2:
                 persian_output_host.content = ft.Text(
                     f"(conversion failed: {ex2})",
                     size=16,
-                    color=ft.Colors.RED_400,
+                    color=ft.Colors.ERROR,
                 )
-                persian_output_host.height = PERSIAN_OUTPUT_MIN_H
             page.update()
 
     def on_input_change(value: str):
@@ -1459,8 +1422,8 @@ def main(page: ft.Page):
 
     def _set_mic_listening(listening: bool):
         mic_btn.icon = ft.Icons.STOP if listening else ft.Icons.MIC
-        mic_btn.icon_color = ft.Colors.RED_700 if listening else C_PRIMARY
-        mic_btn.bgcolor = ft.Colors.RED_50 if listening else C_PRIMARY_LIGHT
+        mic_btn.icon_color = ft.Colors.ON_ERROR if listening else ft.Colors.ON_PRIMARY
+        mic_btn.bgcolor = ft.Colors.ERROR if listening else C_PRIMARY
         mic_btn.tooltip = (
             "Stop listening. Esc also stops."
             if listening
@@ -1710,173 +1673,162 @@ def main(page: ft.Page):
         page.run_thread(action)
 
     # ---------------- Layout ----------------
-    def _section_label(icon, title: str, subtitle):
+    def _section_label(icon, title: str, note: Optional[ft.Text] = None):
+        lines = [label(title, "heading", weight=ft.FontWeight.W_600, color=C_TEXT, no_wrap=True, overflow=ft.TextOverflow.ELLIPSIS)]
         return ft.Row(
             [
                 ft.Container(
-                    content=ft.Icon(icon, size=16, color=ft.Colors.WHITE),
-                    width=30,
-                    height=30,
-                    bgcolor=C_PRIMARY,
-                    border_radius=8,
+                    content=ft.Icon(icon, size=18, color=C_ON_PRIMARY_LIGHT),
+                    width=34,
+                    height=34,
+                    bgcolor=C_PRIMARY_LIGHT,
+                    border_radius=10,
                     alignment=ft.Alignment.CENTER,
                 ),
-                ft.Column(
-                    [
-                        ft.Text(title, size=12, weight=ft.FontWeight.W_700, color=C_PRIMARY_DARK),
-                        subtitle if isinstance(subtitle, ft.Text) else ft.Text(subtitle, size=10, color=C_MUTED),
-                    ],
-                    spacing=0,
-                    tight=True,
-                ),
+                ft.Column(lines + ([note] if note else []), spacing=0, tight=True, expand=True),
             ],
-            spacing=10,
+            spacing=12,
+            expand=True,
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
         )
 
-    def _shortcut_chip(keys: str, action: str):
-        return ft.Container(
-            content=ft.Row(
-                [
-                    ft.Text(keys, size=10, weight=ft.FontWeight.W_700, color=C_PRIMARY),
-                    ft.Text(action, size=10, color=C_MUTED),
-                ],
-                spacing=6,
-                tight=True,
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            ),
-            padding=ft.Padding(left=10, right=10, top=5, bottom=5),
-            bgcolor=C_PRIMARY_LIGHT,
-            border_radius=20,
-            border=ft.Border.all(1, ft.Colors.INDIGO_200),
-            tooltip=f"{keys}: {action}",
-        )
-
-    header = ft.Container(
-        content=ft.Row(
-            [
-                ft.Row(
-                    [
-                        ft.Container(
-                            content=ft.Text("ف", size=20, font_family=PERSIAN_FONT, color=ft.Colors.WHITE, weight=ft.FontWeight.W_700),
-                            width=42,
-                            height=42,
-                            gradient=ft.LinearGradient(
-                                begin=ft.Alignment(-1, -1),
-                                end=ft.Alignment(1, 1),
-                                colors=[C_PRIMARY, C_ACCENT],
-                            ),
-                            border_radius=12,
-                            alignment=ft.Alignment.CENTER,
-                        ),
-                        ft.Column(
-                            [
-                                ft.Text(APP_NAME, size=20, weight=ft.FontWeight.W_700, color=ft.Colors.BLUE_GREY_900),
-                                ft.Text("Pinglish and English → Persian", size=11, color=C_MUTED),
-                            ],
-                            spacing=0,
-                            tight=True,
-                        ),
-                    ],
-                    spacing=12,
-                ),
-                ft.Container(expand=True),
-                ft.Row(
-                    [
-                        _shortcut_chip("Strg + D", "Show"),
-                        _shortcut_chip("Esc", "Stop mic"),
-                        _shortcut_chip("Strg + Shift + Q", "Quit"),
-                    ],
-                    spacing=6,
-                    wrap=True,
-                    alignment=ft.MainAxisAlignment.END,
-                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                ),
-                ft.Container(width=8),
-                ft.Text(f"V{APP_VERSION}", size=10, color=C_MUTED),
-            ],
-            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-        ),
-        padding=ft.Padding(left=24, right=24, top=16, bottom=16),
-        bgcolor=C_CARD,
-        border=ft.Border(bottom=ft.BorderSide(1, C_BORDER)),
-        shadow=ft.BoxShadow(blur_radius=8, color=ft.Colors.with_opacity(0.04, ft.Colors.BLACK), offset=ft.Offset(0, 2)),
-    )
-
-    convert_btn = ft.FilledButton("Convert", icon=ft.Icons.AUTORENEW, on_click=on_convert_click, bgcolor=C_PRIMARY)
-    copy_btn = ft.OutlinedButton("Copy", icon=ft.Icons.CONTENT_COPY, on_click=on_copy_persian)
-    both_btn = ft.OutlinedButton("Both", icon=ft.Icons.COPY_ALL, on_click=on_copy_both)
-    clip_btn = ft.OutlinedButton("Clipboard", icon=ft.Icons.CONTENT_PASTE_GO, on_click=on_convert_clipboard)
-    paste_btn = ft.OutlinedButton("Paste back", icon=ft.Icons.SEND, on_click=on_paste_to_previous)
-    clear_btn = ft.OutlinedButton("Clear", icon=ft.Icons.CLEAR, on_click=on_clear)
-    quit_btn = ft.TextButton("Quit", icon=ft.Icons.POWER_SETTINGS_NEW, on_click=on_quit_app, style=ft.ButtonStyle(color=ft.Colors.RED_400))
-
-    live_switch = ft.Switch(
-        label="Live convert",
-        value=settings.live_conversion,
-        active_color=C_PRIMARY,
-        on_change=lambda e: setattr(settings, "live_conversion", e.control.value) or settings.save(),
-    )
-
-    top_bar = ft.Container(
-        content=ft.Row(
-            [
-                ft.Row([convert_btn, copy_btn, both_btn, clip_btn, paste_btn, clear_btn], spacing=8, wrap=True),
-                ft.Container(expand=True),
-                ft.Row([live_switch, quit_btn], spacing=8),
-            ],
-            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-        ),
-        padding=ft.Padding(left=20, right=20, top=10, bottom=10),
-        bgcolor=ft.Colors.with_opacity(0.6, C_CARD),
-        border=ft.Border(bottom=ft.BorderSide(1, C_BORDER)),
-    )
-
-    def _input_side(label, field, buttons=()):
+    def _card(heading, body, buttons=()):
         return ft.Container(
             content=ft.Column(
                 [
-                    ft.Row(
-                        [label, ft.Container(expand=True), *buttons],
-                        height=32,
-                        spacing=2,
-                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                    ),
-                    ft.Divider(height=1, color=C_BORDER),
-                    field,
+                    ft.Row([heading, *buttons], height=44, spacing=2, vertical_alignment=ft.CrossAxisAlignment.CENTER),
+                    body,
                 ],
-                spacing=10,
+                spacing=14,
                 tight=True,
                 horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
             ),
             bgcolor=C_CARD,
-            border_radius=16,
-            padding=16,
+            border_radius=18,
+            padding=ft.Padding(left=20, right=20, top=12, bottom=18),
             border=ft.Border.all(1, C_BORDER),
-            shadow=ft.BoxShadow(blur_radius=12, color=ft.Colors.with_opacity(0.05, ft.Colors.BLACK), offset=ft.Offset(0, 3)),
-            expand=1,
+            shadow=ft.BoxShadow(
+                blur_radius=18, color=ft.Colors.with_opacity(0.06, ft.Colors.BLACK), offset=ft.Offset(0, 4)
+            ),
         )
 
     def _small_button(icon, tooltip: str, on_click):
         return ft.IconButton(
-            icon=icon, icon_size=16, icon_color=C_PRIMARY, width=32, height=32, padding=0,
+            icon=icon, icon_size=18, icon_color=C_MUTED, width=36, height=36, padding=0,
             tooltip=tooltip, on_click=on_click,
         )
 
-    service_text = ft.Text("", size=10, color=C_MUTED)
+    def _shortcut(keys: str, action: str):
+        return ft.Row(
+            [
+                ft.Container(
+                    content=label(keys, "small", weight=ft.FontWeight.W_600, color=C_TEXT),
+                    padding=ft.Padding(left=8, right=8, top=2, bottom=3),
+                    bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+                    border_radius=6,
+                ),
+                label(action, "small", color=C_MUTED),
+            ],
+            spacing=6,
+            tight=True,
+        )
+
+    shortcuts = ft.Row(
+        [_shortcut("Strg + D", "Show"), _shortcut("Esc", "Stop mic"), _shortcut("Strg + Shift + Q", "Quit")],
+        spacing=16,
+        tight=True,
+    )
+    live_switch = ft.Switch(
+        label="Live convert",
+        value=settings.live_conversion,
+        on_change=lambda e: setattr(settings, "live_conversion", e.control.value) or settings.save(),
+    )
+    quit_btn = ft.IconButton(
+        icon=ft.Icons.POWER_SETTINGS_NEW, icon_color=ft.Colors.ERROR, icon_size=20,
+        tooltip="Quit Pinglish (Strg + Shift + Q)", on_click=on_quit_app,
+    )
+    tagline = label("Pinglish, English and Persian", "small", color=C_MUTED, no_wrap=True, overflow=ft.TextOverflow.ELLIPSIS)
+    header_content = ft.Container(
+        content=ft.Row(
+            [
+                ft.Container(
+                    content=ft.Text("ف", size=20, font_family=PERSIAN_FONT, color=ft.Colors.WHITE, weight=ft.FontWeight.W_700),
+                    width=42,
+                    height=42,
+                    # The logo keeps its own colours in light and dark mode.
+                    gradient=ft.LinearGradient(
+                        begin=ft.Alignment(-1, -1), end=ft.Alignment(1, 1), colors=["#4350B8", "#00897B"],
+                    ),
+                    border_radius=12,
+                    alignment=ft.Alignment.CENTER,
+                ),
+                ft.Column(
+                    [label(APP_NAME, "title", weight=ft.FontWeight.W_700, color=C_TEXT), tagline],
+                    spacing=0,
+                    tight=True,
+                    expand=True,
+                ),
+                shortcuts,
+                quit_btn,
+            ],
+            spacing=14,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        ),
+    )
+    header = ft.Container(
+        content=header_content,
+        alignment=ft.Alignment.CENTER,
+        padding=ft.Padding(left=0, right=0, top=10, bottom=10),
+        bgcolor=C_CARD,
+        border=ft.Border(bottom=ft.BorderSide(1, C_BORDER)),
+    )
+
+    # Each action exists as a button with text and, for narrow windows, as an icon.
+    actions = [
+        ("Copy", ft.Icons.CONTENT_COPY, "Copy the Persian text", on_copy_persian),
+        ("Both", ft.Icons.COPY_ALL, "Copy your text and the Persian", on_copy_both),
+        ("Clipboard", ft.Icons.CONTENT_PASTE_GO, "Convert the text in the clipboard", on_convert_clipboard),
+        ("Paste back", ft.Icons.SEND, "Paste the Persian into the window you used before", on_paste_to_previous),
+        ("Clear", ft.Icons.CLEAR, "Clear all fields", on_clear),
+    ]
+    wide_actions = [
+        ft.OutlinedButton(
+            text, icon=icon, tooltip=hint, on_click=run,
+            style=ft.ButtonStyle(side=ft.BorderSide(1, C_BORDER), bgcolor=C_CARD),
+        )
+        for text, icon, hint, run in actions
+    ]
+    narrow_actions = [
+        ft.IconButton(icon=icon, icon_color=C_PRIMARY, icon_size=20, tooltip=f"{text}: {hint}", on_click=run)
+        for text, icon, hint, run in actions
+    ]
+    action_row = ft.Row(
+        [ft.FilledButton("Convert", icon=ft.Icons.AUTORENEW, on_click=on_convert_click), *wide_actions, *narrow_actions],
+        spacing=8,
+        tight=True,
+    )
+    toolbar = ft.Row(
+        [
+            action_row,
+            live_switch,
+        ],
+        wrap=True,
+        spacing=8,
+        run_spacing=4,
+        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+    )
+
+    service_text = label("", "small", color=C_MUTED)
 
     def show_service():
         service = online["service"]
-        service_text.value = (
-            "Offline" if service == translate_online.OFFLINE else f"Online: {translate_online.NAMES[service]}"
-        )
+        service_text.value = "Offline" if service == translate_online.OFFLINE else translate_online.NAMES[service]
+        service_text.tooltip = "Service that translates your English text"
 
     show_service()
-    pinglish_side = _input_side(
-        _section_label(ft.Icons.KEYBOARD, "Pinglish Input", pinglish_note),
-        input_field,
-    )
-    english_side = _input_side(
+    pinglish_side = _card(_section_label(ft.Icons.KEYBOARD, "Pinglish Input", pinglish_note), input_field)
+    english_side = _card(
         _section_label(ft.Icons.LANGUAGE, "English Input", english_note),
         english_field,
         [
@@ -1886,116 +1838,113 @@ def main(page: ft.Page):
             _small_button(ft.Icons.OPEN_IN_NEW, "Open in Google Translate (browser)", on_open_google),
         ],
     )
-    input_card = ft.Row(
-        [pinglish_side, english_side],
-        spacing=14,
-        vertical_alignment=ft.CrossAxisAlignment.START,
-    )
-
-    # MIDDLE — Suggested Alternatives (idle until a Persian word is clicked)
-    suggestions_card = ft.Container(
-        content=ft.Column(
-            [
-                _section_label(
-                    ft.Icons.SPELLCHECK,
-                    "Suggested Alternatives",
-                    "Appears only after you click a word in Persian Output — use the dropdown to fix it",
-                ),
-                ft.Divider(height=1, color=C_BORDER),
-                sa_hint,
-                sa_active_row,
-            ],
-            spacing=10,
-            tight=True,
-        ),
-        bgcolor=C_CARD,
-        border_radius=16,
-        padding=16,
-        border=ft.Border.all(1, C_BORDER),
-        height=150,
-        shadow=ft.BoxShadow(blur_radius=10, color=ft.Colors.with_opacity(0.04, ft.Colors.BLACK), offset=ft.Offset(0, 2)),
-    )
-
-    # BOTTOM — Persian Output (grows with the sentence; not a fixed box)
     mic_btn = ft.IconButton(
         icon=ft.Icons.MIC,
-        icon_color=C_PRIMARY,
-        bgcolor=C_PRIMARY_LIGHT,
+        icon_color=ft.Colors.ON_PRIMARY,
+        bgcolor=C_PRIMARY,
         icon_size=22,
+        width=44,
+        height=44,
         tooltip="Speak Persian. The text appears as you talk. Esc stops.",
         on_click=on_mic_click,
     )
-    output_card = ft.Container(
-        content=ft.Column(
-            [
-                ft.Row(
-                    [
-                        _section_label(
-                            ft.Icons.TRANSLATE,
-                            "Persian Output",
-                            "Grows with your text — click any wrong word to load it into Suggested Alternatives above",
-                        ),
-                        ft.Container(expand=True),
-                        mic_btn,
-                    ],
-                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                ),
-                ft.Divider(height=1, color=C_BORDER),
-                persian_output_host,
-            ],
-            spacing=10,
-            tight=True,
+    output_card = _card(
+        _section_label(
+            ft.Icons.TRANSLATE,
+            "Persian Output",
+            label("Click a word to correct it", "small", color=C_MUTED, no_wrap=True, overflow=ft.TextOverflow.ELLIPSIS),
         ),
-        bgcolor=C_CARD,
-        border_radius=16,
-        padding=16,
-        border=ft.Border.all(1, C_BORDER),
-        shadow=ft.BoxShadow(blur_radius=12, color=ft.Colors.with_opacity(0.05, ft.Colors.BLACK), offset=ft.Offset(0, 3)),
+        persian_output_box,
+        [mic_btn],
     )
-
-    main_area = ft.Column(
-        [
-            input_card,
-            suggestions_card,
-            output_card,
-        ],
-        spacing=14,
-        expand=True,
-        tight=False,
+    suggestions_height = ft.Container(width=0)
+    suggestions_card = _card(
+        _section_label(ft.Icons.SPELLCHECK, "Suggested Alternatives"),
+        ft.Row(
+            [suggestions_height, ft.Column([sa_hint, sa_active_row], tight=True, spacing=0, expand=True)],
+            spacing=0,
+            vertical_alignment=ft.CrossAxisAlignment.START,
+        ),
     )
-
-    status_bar = ft.Container(
+    cards = ft.ResponsiveRow(
+        [pinglish_side, english_side, output_card, suggestions_card], spacing=look.GAP, run_spacing=look.GAP,
+    )
+    content = ft.Container(
+        content=ft.Column(
+            [toolbar, cards], spacing=14, tight=True, horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+        ),
+    )
+    status_content = ft.Container(
         content=ft.Row(
             [
-                ft.Container(
-                    content=ft.Icon(ft.Icons.CIRCLE, size=8, color=C_ACCENT),
-                    padding=ft.Padding(top=2),
-                ),
+                ft.Icon(ft.Icons.CIRCLE, size=8, color=C_ACCENT),
                 status_text,
-                ft.Container(expand=True),
-                ft.Text(
-                    "Esc stop mic  ·  Strg+Shift+Q quit  ·  Strg+D show",
-                    size=10,
-                    color=ft.Colors.BLUE_GREY_400,
-                ),
+                label(f"V{APP_VERSION}", "small", color=C_MUTED),
             ],
-            spacing=8,
+            spacing=10,
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
         ),
-        padding=ft.Padding(left=20, right=20, top=8, bottom=8),
-        bgcolor=C_CARD,
-        border=ft.Border(top=ft.BorderSide(1, C_BORDER)),
     )
 
+    def fit_window(width: float, height: float):
+        """Arrange the window for its size: columns, text sizes, width of the content."""
+        nonlocal text_sizes
+        two_columns = width >= look.TWO_COLUMNS_FROM
+        for card, columns in ((pinglish_side, 6), (english_side, 6), (output_card, 8), (suggestions_card, 4)):
+            card.col = columns if two_columns else 12
+        for box in (header_content, content, status_content):
+            box.width = look.content_width(width)
+        shortcuts.visible = width >= 900
+        action_row.spacing = 8 if two_columns else 0
+        for button in wide_actions:
+            button.visible = two_columns
+        for button in narrow_actions:
+            button.visible = not two_columns
+        for field in (input_field, english_field):
+            field.min_lines = min(8, max(3, int((height - 500) / 60))) if two_columns else 3
+            field.max_lines = max(8, field.min_lines)
+        # Side by side, both lower cards are equally high while the text is short.
+        output_height.height = min(260, max(60, height - 640)) if two_columns else 60
+        suggestions_height.height = output_height.height + 28 if two_columns else 0
+        new_sizes = {name: look.fluid(name, width) for name in look.SIZES}
+        if new_sizes != text_sizes:
+            text_sizes = new_sizes
+            for text, name in sized:
+                text.size = text_sizes[name]
+            for field in (input_field, english_field):
+                field.text_size = text_sizes["input"]
+            render_persian_output()
+
+    def on_resize(e):
+        if e.width >= 200 and e.height >= 200:  # hidden or minimized windows report a tiny size
+            fit_window(e.width, e.height)
+            page.update()
+
+    fit_window(page.width or window_width, page.height or window_height)
+    page.on_resize = on_resize
+
     page.add(
-        header,
-        top_bar,
-        ft.Container(
-            content=main_area,
-            padding=ft.Padding(left=20, right=20, top=16, bottom=12),
+        ft.Column(
+            [
+                header,
+                ft.Column(
+                    [ft.Container(content=content, padding=ft.Padding(left=0, right=0, top=14, bottom=20), alignment=ft.Alignment.TOP_CENTER)],
+                    scroll=ft.ScrollMode.AUTO,
+                    expand=True,
+                    horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                ),
+                ft.Container(
+                    content=status_content,
+                    alignment=ft.Alignment.CENTER,
+                    padding=ft.Padding(left=0, right=0, top=7, bottom=7),
+                    bgcolor=C_CARD,
+                    border=ft.Border(top=ft.BorderSide(1, C_BORDER)),
+                ),
+            ],
+            spacing=0,
             expand=True,
-        ),
-        status_bar,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+        )
     )
     print("DEBUG: UI elements added to page.")
 
@@ -2035,7 +1984,7 @@ def main(page: ft.Page):
             # (seen: 160 x 28). Only keep a size the window really had on screen.
             width = int(page.window.width or 0)
             height = int(page.window.height or 0)
-            if width >= 1100 and height >= 860:
+            if width >= look.MIN_WINDOW[0] and height >= look.MIN_WINDOW[1]:
                 settings.window_width = width
                 settings.window_height = height
             settings.save()

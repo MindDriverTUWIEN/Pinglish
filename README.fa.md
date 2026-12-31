@@ -42,7 +42,7 @@
 
 <p align="center">
   <img src="docs/screenshots/main-window.png" alt="پنجرهٔ اصلی Pinglish پس از اجرا" width="720">
-  <br><em>**برنامه هنگام باز شدن**: Pinglish Input، Suggested Alternatives و Persian Output.</em>
+  <br><em>**برنامه هنگام باز شدن**: Pinglish Input، English Input، Persian Output و Suggested Alternatives.</em>
 </p>
 
 <p align="center">
@@ -51,8 +51,8 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/speech-alternatives.png" alt="جملهٔ گفته‌شده با فهرست املاهای باز" width="720">
-  <br><em> **با میکروفون**: <code>salam hal shoma chetor ast?</code> ← <code>سلام حال شما چطور است؟</code>، با فهرست املاهای «حال» باز.</em>
+  <img src="docs/screenshots/speech-alternatives.png" alt="جمله با فهرست املاهای باز" width="720">
+  <br><em><code>salam hal shoma chetor ast?</code> ← <code>سلام حال شما چطور است؟</code>، با فهرست املاهای «حال» باز.</em>
 </p>
 
 ## فهرست
@@ -178,13 +178,17 @@ Flet 1.x سازگار نیست.
 | `run.bat` | عیب‌یابی؛ خطاها را در کنسول نشان می‌دهد |
 | `python main.py` | از داخل محیط مجازی فعال‌شده |
 
-پنجره از بالا به پایین سه بخش دارد:
+پنجره چهار بخش دارد که در پنجرهٔ باریک زیر هم قرار می‌گیرند:
 
 1. **Pinglish Input** و در سمت راست آن **English Input**. کادری که آخرین بار در آن
    نوشته‌اید کادر دیگر را پر می‌کند؛ پس جمله را همیشه به پینگلیش، انگلیسی و فارسی می‌بینید.
-2. **Suggested Alternatives**: تا روی کلمه‌ای در Persian Output کلیک نکنید
+2. **Persian Output**: متن تبدیل‌شده یا ترجمه‌شده، با دکمهٔ میکروفون در عنوان آن.
+3. **Suggested Alternatives**: تا روی کلمه‌ای در Persian Output کلیک نکنید
    خالی است. املای درست را از فهرست کشویی انتخاب کنید.
-3. **Persian Output**: متن تبدیل‌شده یا ترجمه‌شده، با دکمهٔ میکروفون در عنوان آن.
+
+پنجره از حالت روشن یا تیرهٔ ویندوز پیروی می‌کند. می‌توانید آن را تا اندازهٔ ۳۶۰ × ۴۸۰
+کوچک کنید یا روی نمایشگر بزرگ به کار ببرید: اندازهٔ نوشته‌ها همیشه بین یک حداقل و یک
+حداکثر می‌ماند و هر سطر در کادرهای متن حداکثر حدود ۷۰ نویسه جا می‌گیرد.
 
 برای استفاده از سرویس آنلاین در کادر انگلیسی، روی نماد تنظیم در عنوان آن کلیک کنید،
 Google یا Microsoft را انتخاب و کلید خودتان را وارد کنید. پیش‌فرض ترجمهٔ آفلاین است و
@@ -327,6 +331,7 @@ Pinglish/
 ├── paths.py                   # Where resources and user files live
 ├── translator.py              # Offline English ⇄ Persian translation (NumPy)
 ├── sentences.py               # Sentence ends for the translator
+├── look.py                    # Light and dark colours, text sizes, window layout
 ├── translate_online.py        # Optional Google / Microsoft translation
 ├── speech_fa.py               # Microphone capture and Persian speech recognition
 ├── community_patches.py       # Hand-curated spellings merged at runtime
@@ -372,12 +377,12 @@ python scripts/build_community_dict.py
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pyinstaller
-.\installer\build.ps1 -Version 1.08
+.\installer\build.ps1 -Version 1.09
 ```
 
 این دستور `dist\Pinglish\Pinglish.exe` را می‌سازد (با PyInstaller؛ برنامهٔ پنجرهٔ
 Flet داخل آن است، پس هنگام اجرا چیزی دانلود نمی‌شود) و نصب‌کنندهٔ
-`dist\Pinglish-Setup-1.08.exe` را. نصب‌کننده را همراه با چک‌سام SHA-256 آن، که
+`dist\Pinglish-Setup-1.09.exe` را. نصب‌کننده را همراه با چک‌سام SHA-256 آن، که
 اسکریپت نمایش می‌دهد، در یک Release گیت‌هاب بارگذاری کنید.
 
 <a id="troubleshooting"></a>
