@@ -352,12 +352,12 @@ und [Inno Setup](https://jrsoftware.org/isinfo.php) 6 oder 7.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pyinstaller
-.\installer\build.ps1 -Version 1.05
+.\installer\build.ps1 -Version 1.06
 ```
 
 Das erzeugt `dist\Pinglish\Pinglish.exe` (PyInstaller, mit dem Fensterprogramm
 von Flet, sodass beim Start nichts heruntergeladen wird) und das
-Installationsprogramm `dist\Pinglish-Setup-1.05.exe`. Das Installationsprogramm
+Installationsprogramm `dist\Pinglish-Setup-1.06.exe`. Das Installationsprogramm
 zusammen mit seiner SHA-256-Prüfsumme, die das Skript ausgibt, in ein
 GitHub-Release hochladen.
 

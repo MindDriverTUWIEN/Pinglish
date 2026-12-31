@@ -1,4 +1,4 @@
-"""Text in double quotes stays in English.  Run: python -m unittest discover tests"""
+"""Quotes stay in English, numbers at the start are kept.  Run: python -m unittest discover tests"""
 import sys
 import unittest
 from pathlib import Path
@@ -46,6 +46,12 @@ class Quotes(unittest.TestCase):
     def test_tokens_keep_the_text(self):
         for text in ('salam "Agents"? chetori', '"AI", salam', 'man "a b" va "c"'):
             self.assertEqual("".join(t + p for t, p, _q in tokenize(text)), text)
+
+    def test_text_before_the_first_word(self):
+        self.assertEqual(tokenize("5 ta ketab")[0], ("5", " ", True))
+        for text in ("5 ta ketab", '("AI") salam', '27" monitor', "12", "1,000 ta"):
+            self.assertEqual("".join(t + p for t, p, _a in tokenize(text)), text)
+        self.assertEqual(tokenize("  salam"), [("salam", "", False)])
 
     def test_without_quotes_unchanged(self):
         self.assertEqual(convert("salam, khubi?"), "سلام، خوبی؟")

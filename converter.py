@@ -496,9 +496,10 @@ def split_quoted(text: str) -> List[Tuple[str, bool]]:
 
 
 def tokenize(phrase: str) -> List[Tuple[str, str, bool]]:
-    """Split into (token, text up to the next token, quoted).
+    """Split into (token, text up to the next token, as typed).
 
-    A token is one Finglish word, or a whole quoted part with its quotes.
+    A token is one Finglish word, or text that is not converted: a whole quoted
+    part with its quotes, or what comes before the first word (5 ta ketab).
     """
     tokens: List[Tuple[str, str, bool]] = []
     for part, quoted in split_quoted(phrase):
@@ -510,6 +511,9 @@ def tokenize(phrase: str) -> List[Tuple[str, str, bool]]:
         if gap and tokens:  # the space or mark after a closing quote
             token, after, was_quoted = tokens[-1]
             tokens[-1] = (token, after + gap, was_quoted)
+        elif gap.strip():
+            lead = gap.strip()
+            tokens.append((lead, gap[len(gap.rstrip()):], True))
         tokens.extend((m.group(1), m.group(2), False) for m in _word_re.finditer(part))
     return tokens
 

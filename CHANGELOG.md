@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.06] - 2026-12-31
+
 ### Added
 - Text in double quotes stays in English: `man az "Agents" estefade mikonam`
   becomes `من از "Agents" استفاده می‌کنم`. It works for one or several words,
@@ -15,6 +17,10 @@ All notable changes to this project are documented here. The format follows
 - Pinglish is in the Microsoft Store
   (https://apps.microsoft.com/detail/9PLPN1KMX104). Both READMEs now offer the
   Store as the recommended download, with the GitHub installer as an option.
+
+### Fixed
+- Text before the first Pinglish word no longer disappears from Persian Output:
+  `5 ta ketab` gives `5 تا کتاب`, not `تا کتاب`.
 
 ## [1.05] - 2026-11-26
 

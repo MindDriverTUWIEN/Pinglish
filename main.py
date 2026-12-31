@@ -291,7 +291,7 @@ def _schedule_native_window_icon():
 
 # ----------------------------- Constants & Paths -----------------------------
 APP_NAME = "Pinglish"
-APP_VERSION = "1.05"
+APP_VERSION = "1.06"
 APP_DIR = RES_DIR      # read-only resources (assets/, launcher)
 DATA_DIR = USER_DIR    # settings, log: data/ from source, %LOCALAPPDATA%\Pinglish installed
 if FROZEN and FLET_CLIENT_DIR.is_dir():
@@ -334,15 +334,16 @@ def _build_word_slots(
                 prev_by_token[slot["token"].lower()] = alts[idx][0]
 
     slots = []
-    for token, punct, quoted in tokenize(phrase):
-        if quoted:  # "Agents" stays exactly as typed
+    for token, punct, as_typed in tokenize(phrase):
+        if as_typed:  # "Agents" stays in English, a number at the start stays a number
+            shown = token if token[0] in '"“”„' else persian_punctuation(token)
             slots.append(
                 {
                     "token": token,
                     "punct": punct,
-                    "alternatives": [(token, 1.0)],
+                    "alternatives": [(shown, 1.0)],
                     "selected_idx": 0,
-                    "quoted": True,
+                    "as_typed": True,
                 }
             )
             continue
@@ -456,7 +457,7 @@ def _slots_from_dictation(text: str) -> List[Dict]:
         latin = to_finglish(part)
         tokens = tokenize(latin)
         persian = _TRAILING_PUNCT.sub("", part) or part
-        if len(tokens) == 1 and latin.startswith(tokens[0][0]):
+        if len(tokens) == 1 and not tokens[0][2] and latin.startswith(tokens[0][0]):
             token, punct = tokens[0][0], tokens[0][1].strip()
             others = [a for a in convert_word(token, cutoff=5) if a[0] != persian]
         else:  # digits or Latin text: keep as heard
@@ -821,8 +822,8 @@ def main(page: ft.Page):
             word = _slot_persian(slot)
             n = len(slot.get("alternatives") or [])
             status_text.value = (
-                f"{word} stays in English because it is in quotes"
-                if slot.get("quoted")
+                f"{word} stays as typed"
+                if slot.get("as_typed")
                 else f"Selected «{word}» — pick the correct spelling in Suggested Alternatives (dropdown)"
                 if n > 1
                 else f"Selected «{word}» — only one spelling available"
@@ -878,8 +879,8 @@ def main(page: ft.Page):
                     on_click=make_word_click_handler(idx),
                     ink=True,
                     tooltip=(
-                        "In quotes: stays in English"
-                        if slot.get("quoted")
+                        "Stays as typed"
+                        if slot.get("as_typed")
                         else f"Click to correct this word ({slot['token']})"
                     ),
                 )
@@ -980,7 +981,7 @@ def main(page: ft.Page):
         if selected_slot_index is None or selected_slot_index >= len(word_slots):
             return
         slot = word_slots[selected_slot_index]
-        if slot.get("quoted"):
+        if slot.get("as_typed"):
             return
         alts = list(slot.get("alternatives") or [])
         if alt_index < 0 or alt_index >= len(alts):
