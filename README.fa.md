@@ -92,7 +92,10 @@
   کار با مدل‌های [Firefox Translations](https://github.com/mozilla/translations) آفلاین و روی
   کامپیوتر شما انجام می‌شود. با کلید خودتان می‌توانید Google Translate یا
   Microsoft Translator را انتخاب کنید.
-- **معنی به انگلیسی.** معنی انگلیسی متن پینگلیش یا گفتار زیر Persian Output دیده
+- **یاد بگیرید چطور نوشته می‌شود.** متن انگلیسی در کادر سمت چپ به پینگلیش هم نوشته
+  می‌شود: *How was your day?* ← `roozat chetor bood?`. خط تیره کسرهٔ اضافه را نشان
+  می‌دهد: `doost-e man` (دوست من).
+- **معنی به انگلیسی.** معنی انگلیسی متن پینگلیش یا گفتار در کادر انگلیسی دیده
   می‌شود: `kheili delam barat tang shode` ← *I miss you so much*.
 - **باز کردن در Google Translate.** با یک کلیک، سایت با متن شما باز می‌شود.
 - **گفتار به متن (fa-IR).** دکمهٔ میکروفون را بزنید و فارسی صحبت کنید. کلمه‌ها
@@ -178,11 +181,10 @@ Flet 1.x سازگار نیست.
 پنجره از بالا به پایین سه بخش دارد:
 
 1. **Pinglish Input** و در سمت راست آن **English Input**. کادری که آخرین بار در آن
-   نوشته‌اید تعیین می‌کند Persian Output چه نشان دهد؛ کادر دیگر کم‌رنگ می‌شود.
+   نوشته‌اید کادر دیگر را پر می‌کند؛ پس جمله را همیشه به پینگلیش، انگلیسی و فارسی می‌بینید.
 2. **Suggested Alternatives**: تا روی کلمه‌ای در Persian Output کلیک نکنید
    خالی است. املای درست را از فهرست کشویی انتخاب کنید.
-3. **Persian Output**: متن تبدیل‌شده یا ترجمه‌شده، با دکمهٔ میکروفون در عنوان آن و
-   معنی انگلیسی در زیر آن.
+3. **Persian Output**: متن تبدیل‌شده یا ترجمه‌شده، با دکمهٔ میکروفون در عنوان آن.
 
 برای استفاده از سرویس آنلاین در کادر انگلیسی، روی نماد تنظیم در عنوان آن کلیک کنید،
 Google یا Microsoft را انتخاب و کلید خودتان را وارد کنید. پیش‌فرض ترجمهٔ آفلاین است و
@@ -324,16 +326,21 @@ Pinglish/
 ├── converter.py               # Pinglish ⇄ Persian conversion and punctuation
 ├── paths.py                   # Where resources and user files live
 ├── translator.py              # Offline English ⇄ Persian translation (NumPy)
+├── sentences.py               # Sentence ends for the translator
 ├── translate_online.py        # Optional Google / Microsoft translation
 ├── speech_fa.py               # Microphone capture and Persian speech recognition
 ├── community_patches.py       # Hand-curated spellings merged at runtime
 ├── data/
 │   ├── community_dict.txt     # Shipped dictionary
-│   └── community_dict_meta.json
+│   ├── community_dict_meta.json
+│   ├── pronunciation.tsv      # Pronunciation in Pinglish
+│   └── sentence_ends.tsv      # Sentence ends
 ├── assets/                    # Icons and the Vazirmatn font
 ├── docs/screenshots/          # Images used in the README
 ├── scripts/
 │   ├── build_community_dict.py
+│   ├── build_pronunciation.py
+│   ├── build_sentence_ends.py
 │   └── get_models.py          # Downloads the translation models
 ├── launch-hidden.vbs          # Console-free launcher
 ├── create-desktop-shortcut.ps1
@@ -365,12 +372,12 @@ python scripts/build_community_dict.py
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pyinstaller
-.\installer\build.ps1 -Version 1.07
+.\installer\build.ps1 -Version 1.08
 ```
 
 این دستور `dist\Pinglish\Pinglish.exe` را می‌سازد (با PyInstaller؛ برنامهٔ پنجرهٔ
 Flet داخل آن است، پس هنگام اجرا چیزی دانلود نمی‌شود) و نصب‌کنندهٔ
-`dist\Pinglish-Setup-1.07.exe` را. نصب‌کننده را همراه با چک‌سام SHA-256 آن، که
+`dist\Pinglish-Setup-1.08.exe` را. نصب‌کننده را همراه با چک‌سام SHA-256 آن، که
 اسکریپت نمایش می‌دهد، در یک Release گیت‌هاب بارگذاری کنید.
 
 <a id="troubleshooting"></a>

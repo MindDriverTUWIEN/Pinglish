@@ -45,7 +45,7 @@ jobs:
         id: version
         shell: pwsh
         run: |
-          $v = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}".TrimStart("v") } else { "1.07" }
+          $v = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}".TrimStart("v") } else { "1.08" }
           "version=$v" >> $env:GITHUB_OUTPUT
 
       - name: Build Pinglish.exe and the installer
@@ -64,6 +64,8 @@ jobs:
           $lines = Get-Content $report -Encoding utf8
           $lines
           if ($lines[0] -notmatch '"Agents"' -or $lines[1] -ne "I miss you so much.") { throw "Self-test: wrong translation" }
+          if ($lines[3] -ne "roozat chetor bood?") { throw "Self-test: wrong Pinglish" }
+          if ($lines[4] -notmatch "\.") { throw "Self-test: sentence end not found" }
 
       - name: Upload unsigned installer
         id: upload-unsigned

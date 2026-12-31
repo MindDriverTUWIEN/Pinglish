@@ -415,8 +415,11 @@ _PHRASE_PATCHES = {k: v for k, v in _ALL_PATCHES.items() if " " in k}
 # Longest phrases first so "sobhetoon bekheir" beats shorter fragments
 _PHRASE_KEYS_SORTED = sorted(_PHRASE_PATCHES.keys(), key=len, reverse=True)
 
+import math
 import re
-_word_re = re.compile(r"([A-Za-z']+)([^A-Za-z']*)")  # Latin Finglish tokens only
+_word_re = re.compile(  # Latin Finglish tokens only, with a linking -e: doost-e man
+    r"([A-Za-z']+(?i:-y?e(?![A-Za-z'-]))?)([^A-Za-z']*)"
+)
 
 
 def _rebuild_patch_indexes() -> None:
@@ -467,6 +470,34 @@ def patch_count() -> dict[str, int]:
         "from_file": len(_FILE_PATCHES),
         "user_corrections": len(_USER_CORRECTIONS),
     }
+
+# How Persian words are spoken: word → (pinglish, linking -e % , linking -e % of
+# the word before it). See scripts/build_pronunciation.py.
+_PRONUNCIATION: dict[str, tuple[str, int, int]] = {}
+_SOUND_WORDS: dict[str, str] = {}  # pinglish → common word the engine misses
+ENGINE_MAX_LETTERS = 14  # the engine gets very slow on longer words
+
+
+# The linking -e between two words is spoken but not written in Persian.
+_LINKED = re.compile(r"([a-z']+)-(y?e)")
+
+
+def _load_pronunciation(path: Path = _DATA_DIR / "pronunciation.tsv") -> None:
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return
+    for line in lines:
+        if line.startswith("#"):
+            continue
+        word, sound, link, link_before, wins = line.split("\t")
+        _PRONUNCIATION[word] = (sound, int(link), int(link_before))
+        if wins == "1":
+            _SOUND_WORDS[sound] = word
+
+
+_load_pronunciation()
+
 
 # Text in double quotes stays in English: man az "Agents" estefade mikonam.
 # Straight and curly quotes both work. A quote right after a digit is not an
@@ -540,6 +571,10 @@ def _convert_token(token: str, punct: str, cutoff: int = 3) -> str:
     key = token.lower()
     if key in _WORD_PATCHES:
         return _WORD_PATCHES[key] + punct
+    if _LINKED.fullmatch(key):
+        return convert_word(token, cutoff)[0][0] + punct
+    if key in _SOUND_WORDS:
+        return _SOUND_WORDS[key] + punct
     # Otherwise let the engine handle the token
     try:
         res = _f2p_word(token, cutoff=cutoff)
@@ -635,10 +670,20 @@ def convert_word(word: str, cutoff: int = 3) -> List[Tuple[str, float]]:
         return [(_WORD_PATCHES[key], 1.0)]
     if key in _ALL_PATCHES:
         return [(_ALL_PATCHES[key], 1.0)]
+    linked = _LINKED.fullmatch(key)
+    if linked:  # doost-e man → دوست من, seda-ye to → صدای تو
+        found = convert_word(linked[1], cutoff) or [(linked[1], 0.0)]
+        return [(w + "ی" if linked[2] == "ye" and w[-1:] in ("ا", "و") else w, s) for w, s in found]
+    common = _SOUND_WORDS.get(key)
+    if common and len(key) > ENGINE_MAX_LETTERS:
+        return [(common, 1.0)]
     try:
-        return _f2p_word(word, cutoff=cutoff)
+        found = _f2p_word(word, cutoff=cutoff)
     except Exception:
-        return [(word, 0.0)]
+        found = [(word, 0.0)]
+    if common:
+        found = [(common, 1.0)] + [a for a in found or [] if a[0] != common]
+    return found
 
 
 # Example usage / quick manual test
@@ -765,6 +810,11 @@ def _finglish_core(word: str) -> str:
     known = _reverse_words().get(plain)
     if known:
         return known
+    listed = _PRONUNCIATION.get(word)
+    if listed:
+        back = convert_word(listed[0])
+        if back and back[0][0].replace("\u200c", "") == plain:
+            return listed[0]
     first_try = ""
     for initial_vowel in ("e", "a", "o", ""):
         for waw in ("oo", "o", "u"):
@@ -801,3 +851,133 @@ def to_finglish(word: str) -> str:
         _FINGLISH_CACHE.clear()
     _FINGLISH_CACHE[word] = out
     return out
+
+
+# -----------------------------------------------------------------------------
+# Persian sentence → Pinglish, to show how translated text is written and said.
+# -----------------------------------------------------------------------------
+
+_PERSIAN_WORD = re.compile(r"[آ-یءئأإؤيىكةۀ\u200c\u064b-\u0655\u0670ـ]+")
+_ENDINGS = (
+    ("هایشان", "hayeshan"), ("هایمان", "hayeman"), ("هایتان", "hayetan"),
+    ("هایم", "hayam"), ("هایت", "hayat"), ("هایش", "hayash"), ("های", "haye"), ("ها", "ha"),
+    ("مان", "eman"), ("تان", "etan"), ("شان", "eshan"),
+    ("م", "am"), ("ت", "at"), ("ش", "ash"), ("ی", "i"),
+)
+_SPOKEN_CACHE: dict[str, Tuple[str, int, int]] = {}
+_FLAT_WORDS: dict[str, str] = {}
+
+
+def _spoken(word: str) -> Tuple[str, int, int]:
+    """(Pinglish, linking -e %, linking -e % of the word before) for a Persian word."""
+    cached = _SPOKEN_CACHE.get(word)
+    if cached:
+        return cached
+    if not _FLAT_WORDS:
+        for listed in _PRONUNCIATION:
+            _FLAT_WORDS.setdefault(listed.replace("\u200c", ""), listed)
+    flat = word.replace("\u200c", "")
+    entry = _PRONUNCIATION.get(word) or _PRONUNCIATION.get(_FLAT_WORDS.get(flat, ""))
+    known = _reverse_words().get(word) or _reverse_words().get(flat)
+    if entry:
+        sound, link, before = entry
+        if word.endswith(("ای", "وی")) and link > 50:  # here Persian writes it: sedaye
+            sound, link = sound + ("e" if sound.endswith("y") else "ye"), 0
+        elif known and sound != known:
+            # Prefer the spelling that gives the same word when it is typed.
+            back = convert_word(sound)
+            if not back or back[0][0].replace("\u200c", "") != flat:
+                sound = known
+        result = (sound, link, before)
+    elif known:
+        result = (known, 19, 19)
+    else:
+        result = (_with_ending(flat) or _finglish_core(word), 19, 19)
+    if len(_SPOKEN_CACHE) > 5000:
+        _SPOKEN_CACHE.clear()
+    _SPOKEN_CACHE[word] = result
+    return result
+
+
+def _with_ending(flat: str) -> str:
+    """Pinglish for a word that is only listed without its ending (hamsar + am)."""
+    for ending, sound in _ENDINGS:
+        stem = flat[: -len(ending)]
+        listed = _FLAT_WORDS.get(stem) if flat.endswith(ending) and len(stem) > 2 else None
+        if listed:
+            start = _PRONUNCIATION[listed][0]
+            if start[-1] not in "aeiou" or sound.startswith("h"):
+                return start + sound
+    return ""
+
+
+def _is_linked(link: int, before: int) -> bool:
+    """Is the linking -e spoken here? Both words vote; 19 % is the average."""
+    def odds(percent: float) -> float:
+        p = min(max(percent / 100, 0.005), 0.995)
+        return math.log(p / (1 - p))
+
+    return odds(link) + odds(before) - odds(19) > -0.5
+
+
+def sentence_to_pinglish(persian: str) -> Tuple[str, dict[str, str]]:
+    """Pinglish for Persian text, and which Persian word each Pinglish word stands for."""
+    out: list[str] = []
+    words: dict[str, str] = {}
+
+    def marks(text: str) -> str:
+        text = text.translate(_PERSIAN_DIGITS)
+        for fa, en in _PERSIAN_PUNCT.items():
+            text = text.replace(fa, en)
+        return text
+
+    for part, quoted in split_quoted(persian):
+        if quoted:
+            out.append(part)
+            continue
+        found = list(_PERSIAN_WORD.finditer(part))
+        pos = 0
+        for i, m in enumerate(found):
+            out.append(marks(part[pos:m.start()]))
+            pos = m.end()
+            word = _DIACRITICS.sub("", m[0].translate(_ARABIC_FORMS)).strip("\u200c")
+            if not word:
+                continue
+            sound, link, _ = _spoken(word)
+            after = found[i + 1] if i + 1 < len(found) else None
+            if after and re.fullmatch(r"[ \t]+", part[m.end():after.start()]):
+                next_word = _DIACRITICS.sub("", after[0].translate(_ARABIC_FORMS)).strip("\u200c")
+                if next_word and _is_linked(link, _spoken(next_word)[2]):
+                    sound += "-ye" if sound[-1:] in "aeou" else "-e"
+            words.setdefault(sound, m[0])
+            out.append(sound)
+        out.append(marks(part[pos:]))
+    return "".join(out), words
+
+
+# Speech recognition writes some English terms in Persian letters and others not
+# (ایجنت, but CRM). These are normally written in English in Persian text too.
+_ENGLISH_TERMS = {
+    "ایجنت": "Agent",
+    "پرامپت": "Prompt",
+    "ورک فلو": "Workflow",
+    "سی آر ام": "CRM",
+    "ای پی آی": "API",
+    "چت جی پی تی": "ChatGPT",
+    "گیت هاب": "GitHub",
+}
+_ENGLISH_TERM = re.compile(
+    r"(?<![\w\u200c])("
+    + "|".join(re.escape(term).replace(r"\ ", r"[ \u200c]?") for term in _ENGLISH_TERMS)
+    + r")([ \u200c]?های?)?(?![\w\u200c])"
+)
+_ENGLISH_BY_LETTERS = {term.replace(" ", ""): english for term, english in _ENGLISH_TERMS.items()}
+
+
+def english_terms(text: str) -> str:
+    """ایجنت → Agent, ایجنت‌ها → Agents."""
+    def write(match: re.Match) -> str:
+        english = _ENGLISH_BY_LETTERS[re.sub("[ \u200c]", "", match[1])]
+        return english + ("s" if match[2] else "")
+
+    return _ENGLISH_TERM.sub(write, text)

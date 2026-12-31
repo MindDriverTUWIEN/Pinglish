@@ -93,8 +93,12 @@ Python oder andere Software wird nicht benötigt. Einzelheiten unter
   erscheint. Das läuft offline auf dem eigenen PC mit den Modellen von
   [Firefox Translations](https://github.com/mozilla/translations). Mit eigenem Schlüssel
   lassen sich stattdessen Google Translate oder Microsoft Translator wählen.
-- **Was heißt das?** Unter Persian Output steht die englische Bedeutung von
-  Pinglish oder Gesprochenem: `kheili delam barat tang shode` → *I miss you so much*.
+- **Sehen, wie man es schreibt.** Englischer Text erscheint links auch als Pinglish:
+  *How was your day?* → `roozat chetor bood?`. Ein Bindestrich zeigt das
+  verbindende *-e*, das man spricht, aber im Persischen nicht schreibt:
+  `doost-e man` (دوست من).
+- **Was heißt das?** Das englische Feld zeigt die Bedeutung von Pinglish
+  oder Gesprochenem: `kheili delam barat tang shode` → *I miss you so much*.
 - **In Google Translate öffnen.** Ein Klick öffnet die Webseite mit dem Text.
 - **Sprache zu Text (fa-IR).** Mikrofon drücken und Persisch sprechen. Die
   Wörter erscheinen schon während des Sprechens, und jede Phrase wird durch das
@@ -183,11 +187,11 @@ Die App mit einer dieser Möglichkeiten starten:
 Das Fenster hat drei Bereiche, von oben nach unten:
 
 1. **Pinglish Input** und rechts daneben **English Input**. Das zuletzt benutzte
-   Feld bestimmt, was Persian Output zeigt; das andere wird blass.
+   Feld füllt das andere, so sieht man den Satz immer in Pinglish, Englisch und Persisch.
 2. **Suggested Alternatives**: leer, bis man ein Wort in Persian Output anklickt.
    Dann die richtige Schreibweise aus der Liste wählen.
 3. **Persian Output**: der umgewandelte oder übersetzte Text, mit dem
-   Mikrofon-Knopf in der Kopfzeile und der englischen Bedeutung darunter.
+   Mikrofon-Knopf in der Kopfzeile.
 
 Für einen Online-Dienst im englischen Feld auf das Regler-Symbol in dessen
 Kopfzeile klicken, Google oder Microsoft wählen und den eigenen Schlüssel
@@ -331,16 +335,21 @@ Pinglish/
 ├── converter.py               # Umwandlung Pinglish ⇄ Persisch und Satzzeichen
 ├── paths.py                   # Wo Ressourcen und Benutzerdateien liegen
 ├── translator.py              # Offline-Übersetzung Englisch ⇄ Persisch (NumPy)
+├── sentences.py               # Findet Satzenden in Gesprochenem
 ├── translate_online.py        # Optional: Übersetzung mit Google / Microsoft
 ├── speech_fa.py               # Mikrofonaufnahme und persische Spracherkennung
 ├── community_patches.py       # Von Hand gepflegte Schreibweisen, zur Laufzeit eingebunden
 ├── data/
 │   ├── community_dict.txt     # Mitgeliefertes Wörterbuch
-│   └── community_dict_meta.json
+│   ├── community_dict_meta.json
+│   ├── pronunciation.tsv      # Aussprache persischer Wörter in Pinglish
+│   └── sentence_ends.tsv      # Welche Wörter Sätze beenden oder beginnen
 ├── assets/                    # Symbole und die Schrift Vazirmatn
 ├── docs/screenshots/          # Bilder für die README
 ├── scripts/
 │   ├── build_community_dict.py
+│   ├── build_pronunciation.py # Erstellt pronunciation.tsv aus HomoRich
+│   ├── build_sentence_ends.py
 │   └── get_models.py          # Lädt die Übersetzungsmodelle
 ├── launch-hidden.vbs          # Starter ohne Konsole
 ├── create-desktop-shortcut.ps1
@@ -372,12 +381,12 @@ und [Inno Setup](https://jrsoftware.org/isinfo.php) 6 oder 7.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pyinstaller
-.\installer\build.ps1 -Version 1.07
+.\installer\build.ps1 -Version 1.08
 ```
 
 Das erzeugt `dist\Pinglish\Pinglish.exe` (PyInstaller, mit dem Fensterprogramm
 von Flet, sodass beim Start nichts heruntergeladen wird) und das
-Installationsprogramm `dist\Pinglish-Setup-1.07.exe`. Das Installationsprogramm
+Installationsprogramm `dist\Pinglish-Setup-1.08.exe`. Das Installationsprogramm
 zusammen mit seiner SHA-256-Prüfsumme, die das Skript ausgibt, in ein
 GitHub-Release hochladen.
 
