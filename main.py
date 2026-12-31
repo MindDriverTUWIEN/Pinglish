@@ -43,6 +43,7 @@ import pystray
 from PIL import Image, ImageDraw
 
 # Local clean converter (no prints)
+from sentences import PAUSE, punctuate
 from paths import FLET_CLIENT_DIR, FROZEN, PACKAGED, PACKAGED_APP_ID, RES_DIR, USER_DIR, speech_enabled
 from converter import apply_user_correction, convert, convert_word, english_terms, persian_punctuation, split_quoted, sentence_to_pinglish, to_finglish, tokenize
 from speech_fa import SpeechError, listen_persian, probe_microphone
@@ -1161,7 +1162,11 @@ def main(page: ft.Page):
         nonlocal meaning_job, meaning_for
         if source != "pinglish" or current_persian == meaning_for:
             return
-        persian = meaning_for = current_persian
+        meaning_for = current_persian
+        # Speech has no marks, so sentence ends are worked out for the translation.
+        persian = punctuate(_persian_from_slots(
+            [dict(slot, punct=PAUSE + slot["punct"]) if slot.get("pause") else slot for slot in word_slots]
+        ))
         meaning_job += 1
         job = meaning_job
         if not persian.strip() or not translator.available("fa", "en"):
@@ -1441,7 +1446,10 @@ def main(page: ft.Page):
         last_input_text = input_field.value
         end = len(input_field.value)
         input_field.selection = ft.TextSelection(base_offset=end, extent_offset=end)
-        if not commit:
+        if commit:
+            if new_slots:
+                word_slots[-1]["pause"] = True
+        else:
             draft_len = len(new_slots)
             draft_input = sep + addition
         render_output()
@@ -2286,6 +2294,7 @@ def _self_test(report: str) -> None:
         translator.translate("خیلی دلم برات تنگ شده.", "fa", "en"),
         convert("salam khubi?"),
         sentence_to_pinglish(translator.translate("How was your day?", "en", "fa"))[0],
+        punctuate("این خبر خیلی خوبه من خوشحالم"),
     ]
     Path(report).write_text("\n".join(lines) + "\n", encoding="utf-8")
 

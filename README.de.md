@@ -335,18 +335,21 @@ Pinglish/
 ├── converter.py               # Umwandlung Pinglish ⇄ Persisch und Satzzeichen
 ├── paths.py                   # Wo Ressourcen und Benutzerdateien liegen
 ├── translator.py              # Offline-Übersetzung Englisch ⇄ Persisch (NumPy)
+├── sentences.py               # Findet Satzenden in Gesprochenem
 ├── translate_online.py        # Optional: Übersetzung mit Google / Microsoft
 ├── speech_fa.py               # Mikrofonaufnahme und persische Spracherkennung
 ├── community_patches.py       # Von Hand gepflegte Schreibweisen, zur Laufzeit eingebunden
 ├── data/
 │   ├── community_dict.txt     # Mitgeliefertes Wörterbuch
 │   ├── community_dict_meta.json
-│   └── pronunciation.tsv      # Aussprache persischer Wörter in Pinglish
+│   ├── pronunciation.tsv      # Aussprache persischer Wörter in Pinglish
+│   └── sentence_ends.tsv      # Welche Wörter Sätze beenden oder beginnen
 ├── assets/                    # Symbole und die Schrift Vazirmatn
 ├── docs/screenshots/          # Bilder für die README
 ├── scripts/
 │   ├── build_community_dict.py
 │   ├── build_pronunciation.py # Erstellt pronunciation.tsv aus HomoRich
+│   ├── build_sentence_ends.py
 │   └── get_models.py          # Lädt die Übersetzungsmodelle
 ├── launch-hidden.vbs          # Starter ohne Konsole
 ├── create-desktop-shortcut.ps1

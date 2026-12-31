@@ -65,6 +65,7 @@ jobs:
           $lines
           if ($lines[0] -notmatch '"Agents"' -or $lines[1] -ne "I miss you so much.") { throw "Self-test: wrong translation" }
           if ($lines[3] -ne "roozat chetor bood?") { throw "Self-test: wrong Pinglish" }
+          if ($lines[4] -notmatch "\.") { throw "Self-test: sentence end not found" }
 
       - name: Upload unsigned installer
         id: upload-unsigned

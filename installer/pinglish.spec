@@ -25,6 +25,7 @@ datas = [
     (str(ROOT / "data" / "community_dict.txt"), "data"),
     (str(ROOT / "data" / "community_dict_meta.json"), "data"),
     (str(ROOT / "data" / "pronunciation.tsv"), "data"),
+    (str(ROOT / "data" / "sentence_ends.tsv"), "data"),
     (str(flet_client), "flet_client/flet"),
     (str(ROOT / "models"), "models"),  # from scripts/get_models.py
     (str(ROOT / "THIRD_PARTY_NOTICES.md"), "."),

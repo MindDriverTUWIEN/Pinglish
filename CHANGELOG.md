@@ -17,6 +17,9 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 - The English meaning of Pinglish and spoken text now appears in the English box,
   which has its own copy button, instead of under Persian Output.
+- Speech and Pinglish without punctuation are translated sentence by sentence.
+  `salam amir khoobi` now gives "Hey, Amir. How are you?", and sentences no
+  longer get lost in long speech.
 - About 5,000 more words convert correctly where the engine gave no real word,
   such as `manba` (منبع) and `biyayand` (بیایند).
 - Spoken words are written with their vowels in Pinglish Input (`mobarak`, not

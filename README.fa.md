@@ -326,18 +326,21 @@ Pinglish/
 ├── converter.py               # Pinglish ⇄ Persian conversion and punctuation
 ├── paths.py                   # Where resources and user files live
 ├── translator.py              # Offline English ⇄ Persian translation (NumPy)
+├── sentences.py               # Sentence ends for the translator
 ├── translate_online.py        # Optional Google / Microsoft translation
 ├── speech_fa.py               # Microphone capture and Persian speech recognition
 ├── community_patches.py       # Hand-curated spellings merged at runtime
 ├── data/
 │   ├── community_dict.txt     # Shipped dictionary
 │   ├── community_dict_meta.json
-│   └── pronunciation.tsv      # Pronunciation in Pinglish
+│   ├── pronunciation.tsv      # Pronunciation in Pinglish
+│   └── sentence_ends.tsv      # Sentence ends
 ├── assets/                    # Icons and the Vazirmatn font
 ├── docs/screenshots/          # Images used in the README
 ├── scripts/
 │   ├── build_community_dict.py
 │   ├── build_pronunciation.py
+│   ├── build_sentence_ends.py
 │   └── get_models.py          # Downloads the translation models
 ├── launch-hidden.vbs          # Console-free launcher
 ├── create-desktop-shortcut.ps1
