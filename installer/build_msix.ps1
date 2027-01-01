@@ -1,9 +1,9 @@
 # Builds dist\Pinglish-<version>.msix for the Microsoft Store from dist\Pinglish
 # (the PyInstaller folder that build.ps1 makes first).
-#   .\installer\build_msix.ps1 -Version 1.08
+#   .\installer\build_msix.ps1 -Version 1.09
 # Needs: the Windows 10/11 SDK (makeappx.exe, makepri.exe) and the project's .venv.
 # The package is not signed: the Store signs it. Package identity: installer\msix\identity.json.
-param([string]$Version = "1.08")
+param([string]$Version = "1.09")
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -23,7 +23,7 @@ if (-not $toolDir) { throw "Windows SDK (makeappx.exe) not found under $sdkBin" 
 $makeappx = Join-Path $toolDir.FullName "x64\makeappx.exe"
 $makepri = Join-Path $toolDir.FullName "x64\makepri.exe"
 
-# Store versions have four numbers and must end in .0: 1.08 -> 1.8.0.0
+# Store versions have four numbers and must end in .0: 1.09 -> 1.9.0.0
 $nums = @($Version.Split(".") | ForEach-Object { [int]$_ })
 while ($nums.Count -lt 3) { $nums += 0 }
 $msixVersion = "{0}.{1}.{2}.0" -f $nums[0], $nums[1], $nums[2]

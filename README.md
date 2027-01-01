@@ -39,7 +39,7 @@ for details.
 
 <p align="center">
   <img src="docs/screenshots/main-window.png" alt="Pinglish main window right after starting" width="720">
-  <br><em>The app as it opens: Pinglish Input, Suggested Alternatives and Persian Output.</em>
+  <br><em>The app as it opens: Pinglish Input, English Input, Persian Output and Suggested Alternatives.</em>
 </p>
 
 <p align="center">
@@ -48,8 +48,8 @@ for details.
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/speech-alternatives.png" alt="Spoken sentence with the alternatives dropdown open" width="720">
-  <br><em>Spoken with the mic: <code>salam hal shoma chetor ast?</code> → <code>سلام حال شما چطور است؟</code>, with the alternatives for حال open.</em>
+  <img src="docs/screenshots/speech-alternatives.png" alt="Sentence with the alternatives dropdown open" width="720">
+  <br><em><code>salam hal shoma chetor ast?</code> → <code>سلام حال شما چطور است؟</code>, with the alternatives for حال open.</em>
 </p>
 
 ## Contents
@@ -167,15 +167,20 @@ Start the app with one of:
 | `run.bat` | Debugging. Shows errors and tracebacks in a console. |
 | `python main.py` | From an activated virtual environment. |
 
-The window has three sections, top to bottom:
+The window has four parts. In a narrow window they stand one below the other:
 
 1. **Pinglish Input** and, to its right, **English Input**. The box you typed in
    last fills the other one, so you always see the sentence in Pinglish, English
    and Persian. Edit either box to continue there.
-2. **Suggested Alternatives**: empty until you click a word in Persian Output.
-   Pick the correct spelling from the dropdown.
-3. **Persian Output**: the converted or translated text, with the mic button in
+2. **Persian Output**: the converted or translated text, with the mic button in
    its header.
+3. **Suggested Alternatives**: empty until you click a word in Persian Output.
+   Pick the correct spelling from the dropdown, or type your own word in Persian or
+   English. For typed Pinglish, Pinglish remembers it for next time.
+
+The window follows the light or dark mode of Windows. You can make it as small as
+360 × 480 or use it on a large monitor: text sizes stay between a smallest and a
+largest value, and a line in the text boxes holds about 70 characters at most.
 
 To use an online service for the English box, click the sliders icon in its
 header, choose Google or Microsoft and enter your own key. Offline translation is
@@ -307,6 +312,7 @@ Pinglish/
 ├── paths.py                   # Where resources and user files live
 ├── translator.py              # Offline English ⇄ Persian translation (NumPy)
 ├── sentences.py               # Finds sentence ends in speech for the translator
+├── look.py                    # Light and dark colours, text sizes, window layout
 ├── translate_online.py        # Optional Google / Microsoft translation
 ├── speech_fa.py               # Microphone capture and Persian speech recognition
 ├── community_patches.py       # Hand-curated spellings merged at runtime
@@ -350,12 +356,12 @@ Needs the source setup above, [PyInstaller](https://pyinstaller.org/) and
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pyinstaller
-.\installer\build.ps1 -Version 1.08
+.\installer\build.ps1 -Version 1.09
 ```
 
 This creates `dist\Pinglish\Pinglish.exe` (PyInstaller, with Flet's window
 program bundled, so nothing is downloaded at start-up) and the installer
-`dist\Pinglish-Setup-1.08.exe`. Upload the installer to a GitHub release
+`dist\Pinglish-Setup-1.09.exe`. Upload the installer to a GitHub release
 together with its SHA-256 checksum, which the script prints.
 
 ## Troubleshooting

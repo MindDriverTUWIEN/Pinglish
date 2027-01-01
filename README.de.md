@@ -42,7 +42,7 @@ Python oder andere Software wird nicht benötigt. Einzelheiten unter
 
 <p align="center">
   <img src="docs/screenshots/main-window.png" alt="Pinglish-Hauptfenster direkt nach dem Start" width="720">
-  <br><em>Die App nach dem Start: Pinglish Input, Suggested Alternatives und Persian Output.</em>
+  <br><em>Die App nach dem Start: Pinglish Input, English Input, Persian Output und Suggested Alternatives.</em>
 </p>
 
 <p align="center">
@@ -51,8 +51,8 @@ Python oder andere Software wird nicht benötigt. Einzelheiten unter
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/speech-alternatives.png" alt="Gesprochener Satz mit geöffneter Auswahlliste" width="720">
-  <br><em>Mit dem Mikrofon gesprochen: <code>salam hal shoma chetor ast?</code> → <code>سلام حال شما چطور است؟</code>, mit geöffneten Alternativen für حال.</em>
+  <img src="docs/screenshots/speech-alternatives.png" alt="Satz mit geöffneter Auswahlliste" width="720">
+  <br><em><code>salam hal shoma chetor ast?</code> → <code>سلام حال شما چطور است؟</code>, mit geöffneten Alternativen für حال.</em>
 </p>
 
 ## Inhalt
@@ -188,10 +188,16 @@ Das Fenster hat drei Bereiche, von oben nach unten:
 
 1. **Pinglish Input** und rechts daneben **English Input**. Das zuletzt benutzte
    Feld füllt das andere, so sieht man den Satz immer in Pinglish, Englisch und Persisch.
-2. **Suggested Alternatives**: leer, bis man ein Wort in Persian Output anklickt.
-   Dann die richtige Schreibweise aus der Liste wählen.
-3. **Persian Output**: der umgewandelte oder übersetzte Text, mit dem
+2. **Persian Output**: der umgewandelte oder übersetzte Text, mit dem
    Mikrofon-Knopf in der Kopfzeile.
+3. **Suggested Alternatives**: leer, bis man ein Wort in Persian Output anklickt.
+   Dann die richtige Schreibweise aus der Liste wählen oder ein eigenes Wort auf
+   Persisch oder Englisch eintippen. Bei getipptem Pinglish merkt sich die App das Wort.
+
+Das Fenster folgt dem hellen oder dunklen Modus von Windows. Es lässt sich bis auf
+360 × 480 verkleinern und passt auch auf große Monitore: Die Schriftgrößen bleiben
+zwischen einem kleinsten und einem größten Wert, und eine Zeile in den Textfeldern
+fasst höchstens etwa 70 Zeichen.
 
 Für einen Online-Dienst im englischen Feld auf das Regler-Symbol in dessen
 Kopfzeile klicken, Google oder Microsoft wählen und den eigenen Schlüssel
@@ -336,6 +342,7 @@ Pinglish/
 ├── paths.py                   # Wo Ressourcen und Benutzerdateien liegen
 ├── translator.py              # Offline-Übersetzung Englisch ⇄ Persisch (NumPy)
 ├── sentences.py               # Findet Satzenden in Gesprochenem
+├── look.py                    # Helle und dunkle Farben, Schriftgrößen, Fensteraufbau
 ├── translate_online.py        # Optional: Übersetzung mit Google / Microsoft
 ├── speech_fa.py               # Mikrofonaufnahme und persische Spracherkennung
 ├── community_patches.py       # Von Hand gepflegte Schreibweisen, zur Laufzeit eingebunden
@@ -381,12 +388,12 @@ und [Inno Setup](https://jrsoftware.org/isinfo.php) 6 oder 7.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pyinstaller
-.\installer\build.ps1 -Version 1.08
+.\installer\build.ps1 -Version 1.09
 ```
 
 Das erzeugt `dist\Pinglish\Pinglish.exe` (PyInstaller, mit dem Fensterprogramm
 von Flet, sodass beim Start nichts heruntergeladen wird) und das
-Installationsprogramm `dist\Pinglish-Setup-1.08.exe`. Das Installationsprogramm
+Installationsprogramm `dist\Pinglish-Setup-1.09.exe`. Das Installationsprogramm
 zusammen mit seiner SHA-256-Prüfsumme, die das Skript ausgibt, in ein
 GitHub-Release hochladen.
 

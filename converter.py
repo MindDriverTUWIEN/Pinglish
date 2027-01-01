@@ -666,6 +666,13 @@ def convert_word(word: str, cutoff: int = 3) -> List[Tuple[str, float]]:
     if not word or not word.strip():
         return []
     key = word.lower()
+    if key in _USER_CORRECTIONS:  # the engine's words stay on offer, so a choice can be changed
+        chosen = _USER_CORRECTIONS[key]
+        try:
+            others = _f2p_word(word, cutoff=cutoff) if len(key) <= ENGINE_MAX_LETTERS else []
+        except Exception:
+            others = []
+        return [(chosen, 1.0)] + [a for a in others or [] if a[0] != chosen]
     if key in _WORD_PATCHES:
         return [(_WORD_PATCHES[key], 1.0)]
     if key in _ALL_PATCHES:
