@@ -175,7 +175,8 @@ The window has four parts. In a narrow window they stand one below the other:
 2. **Persian Output**: the converted or translated text, with the mic button in
    its header.
 3. **Suggested Alternatives**: empty until you click a word in Persian Output.
-   Pick the correct spelling from the dropdown.
+   Pick the correct spelling from the dropdown, or type your own word in Persian or
+   English. For typed Pinglish, Pinglish remembers it for next time.
 
 The window follows the light or dark mode of Windows. You can make it as small as
 360 × 480 or use it on a large monitor: text sizes stay between a smallest and a

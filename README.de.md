@@ -191,7 +191,8 @@ Das Fenster hat drei Bereiche, von oben nach unten:
 2. **Persian Output**: der umgewandelte oder übersetzte Text, mit dem
    Mikrofon-Knopf in der Kopfzeile.
 3. **Suggested Alternatives**: leer, bis man ein Wort in Persian Output anklickt.
-   Dann die richtige Schreibweise aus der Liste wählen.
+   Dann die richtige Schreibweise aus der Liste wählen oder ein eigenes Wort auf
+   Persisch oder Englisch eintippen. Bei getipptem Pinglish merkt sich die App das Wort.
 
 Das Fenster folgt dem hellen oder dunklen Modus von Windows. Es lässt sich bis auf
 360 × 480 verkleinern und passt auch auf große Monitore: Die Schriftgrößen bleiben

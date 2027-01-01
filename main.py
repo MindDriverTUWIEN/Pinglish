@@ -22,6 +22,7 @@ Run:
 Build a standalone Windows exe later with:
     flet build windows --name Pinglish --icon assets/icon.png
 """
+import difflib
 import json
 import os
 import re
@@ -334,19 +335,32 @@ def _build_word_slots(
     cutoff: int = 5,
     previous_slots: Optional[List[Dict]] = None,
 ) -> List[Dict]:
-    """Build per-word slots. Reuses prior selected spellings when the Finglish token matches."""
-    prev_by_token: Dict[str, str] = {}
-    if previous_slots:
-        for slot in previous_slots:
-            alts = slot.get("alternatives") or []
-            idx = slot.get("selected_idx", 0)
-            if alts and 0 <= idx < len(alts):
-                prev_by_token[slot["token"].lower()] = alts[idx][0]
+    """Build per-word slots. Reuses prior selected spellings when the Finglish token matches.
+
+    A word keeps the spelling it had at its place in the text. A word that is new
+    there takes the spelling of the same token elsewhere, but not one the user typed
+    by hand ("own"), which may be meant for that one place only.
+    """
+    tokens = tokenize(phrase)
+    before = previous_slots or []
+    prev_by_token: Dict[str, str] = {
+        slot["token"].lower(): slot["alternatives"][slot["selected_idx"]][0]
+        for slot in before
+        if not slot.get("own")
+    }
+    same_place: Dict[int, Dict] = {}
+    for old, new, size in difflib.SequenceMatcher(
+        None, [slot["token"].lower() for slot in before], [t[0].lower() for t in tokens], autojunk=False
+    ).get_matching_blocks():
+        same_place.update({new + i: before[old + i] for i in range(size)})
 
     slots = []
-    for token, punct, as_typed in tokenize(phrase):
+    for place, (token, punct, as_typed) in enumerate(tokens):
+        prev = same_place.get(place)
+        kept = {name: True for name in ("own", "dictated") if prev and prev.get(name)}
+        chosen = prev["alternatives"][prev["selected_idx"]][0] if prev else None
         if as_typed:  # "Agents" stays in English, a number at the start stays a number
-            shown = token if token[0] in '"“”„' else persian_punctuation(token)
+            shown = chosen if "own" in kept else token if token[0] in '"“”„' else persian_punctuation(token)
             slots.append(
                 {
                     "token": token,
@@ -354,6 +368,7 @@ def _build_word_slots(
                     "alternatives": [(shown, 1.0)],
                     "selected_idx": 0,
                     "as_typed": True,
+                    **kept,
                 }
             )
             continue
@@ -362,7 +377,7 @@ def _build_word_slots(
             alternatives = [(token, 0.0)]
 
         selected_idx = 0
-        preferred = prev_by_token.get(token.lower())
+        preferred = chosen or prev_by_token.get(token.lower())
         if preferred:
             for i, (persian, _score) in enumerate(alternatives):
                 if persian == preferred:
@@ -381,6 +396,7 @@ def _build_word_slots(
                 "punct": punct,
                 "alternatives": alternatives,
                 "selected_idx": selected_idx,
+                **kept,
             }
         )
     return slots
@@ -392,6 +408,21 @@ def _persian_from_slots(slots: List[Dict]) -> str:
         slot["alternatives"][slot["selected_idx"]][0] + persian_punctuation(slot["punct"])
         for slot in slots
     )
+
+
+def _keep_names(persian: str, english: str) -> str:
+    """Undo small changes the translator makes to names: Nafiseh came back as Nafishe."""
+    names = re.findall(r"[A-Za-z]{4,}", persian)
+    known = {name.lower() for name in names}
+    for name in dict.fromkeys(names):
+        words = re.findall(r"[A-Za-z]+", english)
+        if any(word.lower().startswith(name.lower()) for word in words):
+            continue
+        others = {word.lower(): word for word in words if word.lower() not in known}
+        close = difflib.get_close_matches(name.lower(), others, n=1, cutoff=0.75)
+        if close:
+            english = re.sub(rf"\b{others[close[0]]}\b", name, english)
+    return english
 
 
 def _slots_from_translation(persian: str) -> List[Dict]:
@@ -781,6 +812,29 @@ def main(page: ft.Page):
         on_select=lambda e: on_alt_dropdown_select(e),
     )
 
+    sa_own_field = ft.TextField(
+        label="Or type your own",
+        hint_text="Persian or English",
+        expand=True,
+        text_size=18,
+        text_style=ft.TextStyle(font_family=PERSIAN_FONT, color=C_TEXT),
+        hint_style=ft.TextStyle(color=C_MUTED),
+        border_color=ft.Colors.OUTLINE,
+        focused_border_color=C_PRIMARY,
+        border_radius=10,
+        filled=True,
+        fill_color=C_FIELD,
+        cursor_color=C_PRIMARY,
+        on_submit=lambda e: apply_own_word(),
+    )
+    sa_own_btn = ft.IconButton(
+        icon=ft.Icons.CHECK,
+        icon_color=ft.Colors.ON_PRIMARY,
+        bgcolor=C_PRIMARY,
+        tooltip="Use this word (Enter)",
+        on_click=lambda e: apply_own_word(),
+    )
+
     sa_clear_btn = ft.TextButton(
         "Clear selection",
         icon=ft.Icons.CLOSE,
@@ -810,6 +864,7 @@ def main(page: ft.Page):
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
             ),
             ft.Row([sa_dropdown]),
+            ft.Row([sa_own_field, sa_own_btn], spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER),
             sa_clear_btn,
         ],
         spacing=12,
@@ -868,19 +923,22 @@ def main(page: ft.Page):
         def handler(_):
             nonlocal selected_slot_index
             selected_slot_index = slot_index
+            sa_own_field.value = ""
             render_persian_output()
             render_suggested_alternatives()
             slot = word_slots[slot_index]
             word = _slot_persian(slot)
             n = len(slot.get("alternatives") or [])
             status_text.value = (
-                f"{word} was translated from English"
+                f"«{word}» is your own word"
+                if slot.get("own")
+                else f"«{word}» was translated from English. Type your own word to replace it."
                 if slot.get("translated")
-                else f"{word} stays as typed"
+                else f"«{word}» stays as typed. Type your own word to replace it."
                 if slot.get("as_typed")
-                else f"Selected «{word}» — pick the correct spelling in Suggested Alternatives (dropdown)"
+                else f"Selected «{word}». Pick another spelling or type your own."
                 if n > 1
-                else f"Selected «{word}» — only one spelling available"
+                else f"Selected «{word}». Type your own word to replace it."
             )
             page.update()
 
@@ -921,7 +979,9 @@ def main(page: ft.Page):
                     on_click=make_word_click_handler(idx),
                     ink=True,
                     tooltip=(
-                        "Translated from English"
+                        "Your own word"
+                        if slot.get("own")
+                        else "Translated from English"
                         if slot.get("translated")
                         else "Stays as typed"
                         if slot.get("as_typed")
@@ -951,8 +1011,8 @@ def main(page: ft.Page):
         """
         Suggested Alternatives middle section:
         - empty hint by default
-        - after a word click: ONLY that word + dropdown of alternatives
-        - choosing from dropdown updates Persian Output
+        - after a word click: ONLY that word + dropdown of alternatives + a field for an own word
+        - choosing or typing one updates Persian Output
         """
         idle = (
             selected_slot_index is None
@@ -987,7 +1047,7 @@ def main(page: ft.Page):
         sa_current.value = current
         sa_clear_btn.visible = True
 
-        sa_dropdown.visible = True
+        sa_dropdown.visible = len(alts) > 1
         sa_dropdown.options = [
             ft.DropdownOption(
                 key=str(i), text=p,
@@ -996,12 +1056,6 @@ def main(page: ft.Page):
             for i, (p, _s) in enumerate(alts)
         ]
         sa_dropdown.value = str(selected)
-        if len(alts) <= 1:
-            sa_dropdown.label = "Only one spelling"
-            sa_dropdown.hint_text = "No other alternatives for this word"
-        else:
-            sa_dropdown.label = "Choose correct spelling"
-            sa_dropdown.hint_text = "Pick alternative → updates Persian Output"
 
     def render_output():
         render_persian_output()
@@ -1054,6 +1108,11 @@ def main(page: ft.Page):
             # Each Pinglish word keeps its Persian word when the box is edited later.
             known = [
                 {"token": token, "alternatives": [(word, 1.0)], "selected_idx": 0} for token, word in words.items()
+            ]
+            # Words in Latin letters stay as they are too.
+            known += [
+                {"token": word, "alternatives": [(word, 1.0)], "selected_idx": 0}
+                for word in set(re.findall(r"[A-Za-z']+", persian)) - set(words)
             ]
             pinglish_slots = _build_word_slots(text, previous_slots=known)
         except Exception as ex:  # the translation itself is still fine
@@ -1149,7 +1208,7 @@ def main(page: ft.Page):
             if job != meaning_job:
                 return
             try:
-                english = translator.translate(persian, "fa", "en")
+                english = _keep_names(persian, translator.translate(persian, "fa", "en"))
             except Exception as ex:
                 _log_launch(f"English meaning failed: {type(ex).__name__}: {ex}")
                 english = ""
@@ -1256,21 +1315,47 @@ def main(page: ft.Page):
         if selected_slot_index is None or selected_slot_index >= len(word_slots):
             return
         slot = word_slots[selected_slot_index]
-        if slot.get("as_typed"):
+        if slot.get("as_typed") and not slot.get("own"):
             return
         alts = list(slot.get("alternatives") or [])
         if alt_index < 0 or alt_index >= len(alts):
             return
 
-        chosen = alts[alt_index][0]
-        # Put chosen first and select it
-        slot["alternatives"] = [(chosen, 1.0)] + [a for a in alts if a[0] != chosen]
+        # Among a misheard word's choices may be the one typed by hand, see below.
+        remember = not slot.get("as_typed") and not (slot.get("own") and slot.get("dictated"))
+        use_word(slot, alts[alt_index][0], remember)
+
+    def apply_own_word():
+        """The word typed by hand, in Persian or English, replaces the selected one."""
+        if selected_slot_index is None or selected_slot_index >= len(word_slots):
+            return
+        typed = " ".join((sa_own_field.value or "").split())
+        if not typed:
+            status_text.value = "Type a word first, in Persian or English"
+            page.update()
+            return
+        slot = word_slots[selected_slot_index]
+        slot["own"] = True
+        sa_own_field.value = ""
+        # A misheard word says nothing about how the user types it: remembering
+        # "ya" → "AI" from speech would spoil every later "ya".
+        remember = not slot.get("dictated") and not slot.get("as_typed")
+        use_word(slot, typed, remember)
+
+    def use_word(slot: Dict, chosen: str, remember: bool):
+        """Show the chosen word in Persian Output, first in the slot's list."""
+        slot["alternatives"] = [(chosen, 1.0)] + [a for a in slot["alternatives"] if a[0] != chosen]
         slot["selected_idx"] = 0
-        apply_user_correction(slot["token"], chosen)
+        if remember:
+            apply_user_correction(slot["token"], chosen)
 
         sync_output_from_slots()
+        if source == "english":
+            show_as_pinglish(current_persian)
         render_output()
-        status_text.value = f"Persian Output updated: «{slot['token']}» → {chosen}"
+        status_text.value = f"Changed to «{chosen}»" + (
+            f". «{slot['token']}» gives this word from now on." if remember else " in this text."
+        )
         if settings.auto_copy_on_convert:
             pyperclip.copy(current_persian)
             status_text.value += "  ·  copied"
